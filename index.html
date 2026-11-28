@@ -1225,9 +1225,9 @@ function boardCam(){const tr=FT,v=OB.view,n500=!!tr.hero;let P,lx,ly,lz,dx,dy,dz
  cam.fov=OB.fov;cam.near=.12;cam.far=160000;ovf=0;U.uFadeNear.value=25000;U.uFadeFar.value=120000;}
 function updCam(now){HCUT.value=mode==='board'?(OB.view==='front'?14:20):0;if(mode!=='board')cam.up.set(0,1,0);
  if(mode==='cine')cineCam(now);else if(mode==='plat')platCam();else if(mode==='board')boardCam();else orbitCam(now);cam.lookAt(T);
- /* cinematic and tour shots are framed for a landscape screen (16:10): on narrower screens keep the same horizontal
-    coverage by widening the vertical field (projection only; shots keep their design value) */
- if(mode==='cine'&&cam.aspect<1.6){const fv=cam.fov,h=2*Math.atan(Math.tan(fv*Math.PI/360)*1.6);cam.fov=Math.min(105,2*Math.atan(Math.tan(h/2)/cam.aspect)*180/Math.PI);cam.updateProjectionMatrix();cam.fov=fv;}
+ /* cinematic and tour shots are framed for a landscape screen (16:10). On narrower screens widen the view halfway (in
+    log terms) between keeping the vertical framing and keeping the horizontal one (projection only; shots keep their value) */
+ if(mode==='cine'&&cam.aspect<1.6){const fv=cam.fov;cam.fov=Math.min(95,2*Math.atan(Math.tan(fv*Math.PI/360)*Math.sqrt(1.6/cam.aspect))*180/Math.PI);cam.updateProjectionMatrix();cam.fov=fv;}
  else cam.updateProjectionMatrix();}
 
 const ptrs=new Map();let pinch=0;
