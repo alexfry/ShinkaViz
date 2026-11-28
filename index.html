@@ -254,21 +254,21 @@ function nearRouteK(tr,u){let b=-1,bd=1e30;for(const [v,k] of tr.R.uList){const 
 /* ---------- materials ---------- */
 const U={uScale:{value:SCALE},uTime:{value:0},uFadeNear:{value:25000},uFadeFar:{value:110000}};
 const NOF={n:{value:1e9},f:{value:2e9}};
-const LV=`attribute vec3 col;uniform float uScale,uTime,uFadeNear,uFadeFar,uFlick,uMul,uRadius;uniform vec3 uCenter;varying vec3 vC;
+const LV=`attribute vec3 col;attribute float win;uniform float uScale,uTime,uFadeNear,uFadeFar,uFlick,uMul,uRadius,uWin;uniform vec3 uCenter;varying vec3 vC;
 void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;float d=-mv.z;float f=1.-smoothstep(uFadeNear,uFadeFar,d);
 if(uRadius>0.){vec3 wp=(modelMatrix*vec4(position,1.)).xyz;float r=distance(wp.xz,uCenter.xz)/uRadius;f*=exp(-3.2*r*r)*(1.-smoothstep(.75,1.,r));}
 if(uFlick>0.){float h=fract(sin(dot(floor(position.xz*.0004),vec2(12.9898,78.233))+floor(uTime*20.)*1.618)*43758.5453);f*=1.-uFlick*h*smoothstep(uFadeNear*.1,uFadeFar*.8,d);}
-vC=col*f*uMul*uScale;}`;
+float wm=uWin<0.?uMul:uWin,g=win*clamp(wm-uMul,0.,1.);vC=mix(col,vec3(1.,.86,.58)*1.5,g)*f*mix(uMul,wm,win)*uScale;}`;
 const LF=`varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.);}`;
-function lineMat(o={}){return new THREE.ShaderMaterial({uniforms:{uScale:U.uScale,uTime:U.uTime,uFadeNear:o.nofade?NOF.n:U.uFadeNear,uFadeFar:o.nofade?NOF.f:U.uFadeFar,uFlick:{value:o.flick||0},uMul:{value:1},uRadius:{value:o.radius||0},uCenter:{value:new THREE.Vector3()}},vertexShader:LV,fragmentShader:LF,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false});}
-class Seg{constructor(){this.p=[];this.c=[];}
- add(a,b,c){this.p.push(a[0],a[1],a[2],b[0],b[1],b[2]);this.c.push(c[0],c[1],c[2],c[0],c[1],c[2]);}
- add2(a,b,c,d){this.p.push(a[0],a[1],a[2],b[0],b[1],b[2]);this.c.push(c[0],c[1],c[2],d[0],d[1],d[2]);}
+function lineMat(o={}){return new THREE.ShaderMaterial({uniforms:{uScale:U.uScale,uTime:U.uTime,uFadeNear:o.nofade?NOF.n:U.uFadeNear,uFadeFar:o.nofade?NOF.f:U.uFadeFar,uFlick:{value:o.flick||0},uMul:{value:1},uWin:{value:-1},uRadius:{value:o.radius||0},uCenter:{value:new THREE.Vector3()}},vertexShader:LV,fragmentShader:LF,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false});}
+class Seg{constructor(){this.p=[];this.c=[];this.w=[];this.win=0;}
+ add(a,b,c){this.p.push(a[0],a[1],a[2],b[0],b[1],b[2]);this.c.push(c[0],c[1],c[2],c[0],c[1],c[2]);this.w.push(this.win,this.win);}
+ add2(a,b,c,d){this.p.push(a[0],a[1],a[2],b[0],b[1],b[2]);this.c.push(c[0],c[1],c[2],d[0],d[1],d[2]);this.w.push(this.win,this.win);}
  /* geometry is stored relative to each chunk's centre (the object's position), so float32 vertices stay precise anywhere in Japan */
  mesh(mat,layer){const n=this.p.length/6,one=(idx)=>{let x0=1e30,x1=-1e30,y0=1e30,y1=-1e30,z0=1e30,z1=-1e30;for(const i of idx){for(const o of[0,3]){const x=this.p[i*6+o],y=this.p[i*6+o+1],z=this.p[i*6+o+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}}
-   const cx=(x0+x1)/2,cy=(y0+y1)/2,cz=(z0+z1)/2,P=new Float32Array(idx.length*6),C=new Float32Array(idx.length*6);let j=0;
-   for(const i of idx){for(let o=0;o<6;o+=3){P[j]=this.p[i*6+o]-cx;P[j+1]=this.p[i*6+o+1]-cy;P[j+2]=this.p[i*6+o+2]-cz;C[j]=this.c[i*6+o];C[j+1]=this.c[i*6+o+1];C[j+2]=this.c[i*6+o+2];j+=3;}}
-   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('col',new THREE.BufferAttribute(C,3));const l=new THREE.LineSegments(g,mat);l.position.set(cx,cy,cz);l.frustumCulled=false;l.layers.set(layer||0);return l;};
+   const cx=(x0+x1)/2,cy=(y0+y1)/2,cz=(z0+z1)/2,P=new Float32Array(idx.length*6),C=new Float32Array(idx.length*6),Wn=this.w.some(v=>v)?new Float32Array(idx.length*2):null;let j=0,jw=0;
+   for(const i of idx){for(let o=0;o<6;o+=3){P[j]=this.p[i*6+o]-cx;P[j+1]=this.p[i*6+o+1]-cy;P[j+2]=this.p[i*6+o+2]-cz;C[j]=this.c[i*6+o];C[j+1]=this.c[i*6+o+1];C[j+2]=this.c[i*6+o+2];j+=3;if(Wn)Wn[jw++]=this.w[i*2+(o?1:0)];}}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('col',new THREE.BufferAttribute(C,3));if(Wn)g.setAttribute('win',new THREE.BufferAttribute(Wn,1));const l=new THREE.LineSegments(g,mat);l.position.set(cx,cy,cz);l.frustumCulled=false;l.layers.set(layer||0);return l;};
   if(n<=20000){const idx=new Array(n);for(let i=0;i<n;i++)idx[i]=i;return one(idx);}
   const B=new Map();for(let i=0;i<n;i++){const k=Math.floor((this.p[i*6]+this.p[i*6+3])/40000)+','+Math.floor((this.p[i*6+2]+this.p[i*6+5])/40000);let a=B.get(k);if(!a)B.set(k,a=[]);a.push(i);}
   const G=new THREE.Group();for(const idx of B.values())G.add(one(idx));G.layers.set(layer||0);return G;}}
@@ -494,8 +494,8 @@ function carLines(len,nf,nr,px){const S=new Seg(),P=x=>prof(x,len,nf,nr);
  const xs=[];for(let x=-len/2;x<=len/2+1e-6;x+=.5)xs.push(x);
  const lon=(y,c,dMin=0)=>{for(const sd of[-1,1]){let p=null;for(const x of xs){const z=dOf(x)>=dMin?zOn(x,y):null;if(z===null){p=null;continue;}const q=[x,y,sd*z];if(p)S.add(p,q,c);p=q;}}};
  const along=(th,c)=>{let p=null;for(const x of xs){const q=sec(th,P(x),.03),v=[x,q[1],q[0]];if(p)S.add(p,v,c);p=v;}};
- const rect=(x0,x1,y0,y1,c)=>{for(const sd of[-1,1]){for(const x of[x0,x1]){let p=null;for(let k=0;k<=6;k++){const y=y0+(y1-y0)*k/6,z=zOn(x,y);if(z===null){p=null;continue;}const q=[x,y,sd*z];if(p)S.add(p,q,c);p=q;}}
-  for(const y of[y0,y1]){const za=zOn(x0,y),zb=zOn(x1,y);if(za!==null&&zb!==null)S.add([x0,y,sd*za],[x1,y,sd*zb],c);}}};
+ const rect=(x0,x1,y0,y1,c)=>{S.win=(y1-y0)<.8&&Math.abs(x1-x0)<.95&&y0>1.7?1:0;for(const sd of[-1,1]){for(const x of[x0,x1]){let p=null;for(let k=0;k<=6;k++){const y=y0+(y1-y0)*k/6,z=zOn(x,y);if(z===null){p=null;continue;}const q=[x,y,sd*z];if(p)S.add(p,q,c);p=q;}}
+  for(const y of[y0,y1]){const za=zOn(x0,y),zb=zOn(x1,y);if(za!==null&&zb!==null)S.add([x0,y,sd*za],[x1,y,sd*zb],c);}}S.win=0;};
  const pt=(d,z,gr)=>{const x=xAt(d);return [x,topAt(P(x),z,gr),z];};
  const pf=(z,y,gr=.04)=>{const q=frontPoint(len,nf,nr,z,y);return q?[q[0]+(nf?gr:-gr),q[1],q[2]]:null;};
  SP.decorate({S,P,len,nf,nr,xAt,dOf,zOn,lon,along,rect,pt,sec,pf,tab});
@@ -843,8 +843,8 @@ const NC=[.35,.85,1.0].map(v=>v*1.6),M4=new THREE.Matrix4(),A=[0,0,0],B=[0,0,0];
 /* nearby N700 cars at full detail: instanced line templates (per livery and car type), black occluders and outline hulls.
    Instances are placed relative to trainRoot, which sits at the camera, so positions stay precise far from the origin. */
 const trainRoot=new THREE.Group();scene.add(trainRoot);const ORG=new THREE.Vector3();
-const instLineMat=new THREE.ShaderMaterial({uniforms:{uScale:U.uScale},vertexShader:`attribute vec3 col;attribute vec4 m0,m1,m2,m3;attribute float ik;uniform float uScale;varying vec3 vC;
-void main(){vec4 mv=modelViewMatrix*(mat4(m0,m1,m2,m3)*vec4(position,1.));gl_Position=projectionMatrix*mv;vC=col*ik*uScale;}`,fragmentShader:LF,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false});
+const instLineMat=new THREE.ShaderMaterial({uniforms:{uScale:U.uScale},vertexShader:`attribute vec3 col;attribute vec4 m0,m1,m2,m3;attribute float ik,iw,win;uniform float uScale;varying vec3 vC;
+void main(){vec4 mv=modelViewMatrix*(mat4(m0,m1,m2,m3)*vec4(position,1.));gl_Position=projectionMatrix*mv;float g=win*clamp(iw-ik,0.,1.);vC=mix(col,vec3(1.,.86,.58)*1.5,g)*mix(ik,iw,win)*uScale;}`,fragmentShader:LF,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false});
 const hullInstMat=new THREE.ShaderMaterial({uniforms:{uPix:hullMat.uniforms.uPix,uCol:{value:new THREE.Vector3(.6,.82,1).multiplyScalar(1.9)},uScale:U.uScale,uCut:HCUT},
  vertexShader:`attribute float ik;uniform float uPix;varying float vK,vD;void main(){vec4 mv=modelViewMatrix*(instanceMatrix*vec4(position,1.));vD=length(mv.xyz);vec3 n=normalize(normalMatrix*(mat3(instanceMatrix)*normal));mv.xyz+=n*uPix*max(-mv.z,.1);gl_Position=projectionMatrix*mv;vK=ik;}`,
  fragmentShader:`uniform vec3 uCol;uniform float uScale,uCut;varying float vK,vD;void main(){if(vD<uCut)discard;gl_FragColor=vec4(uCol*uScale*vK,1.);}`,side:THREE.BackSide,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false});
@@ -863,16 +863,16 @@ for(const [t,[L,nf,nr]] of Object.entries(CARGS)){const g=F.M.carGeo(L,nf,nr);
  const hg=g.clone(),hk=new THREE.InstancedBufferAttribute(new Float32Array(NMAX),1).setUsage(DYN);hg.setAttribute('ik',hk);
  const h=new THREE.InstancedMesh(hg,hullInstMat,NMAX);h.instanceMatrix.setUsage(DYN);h.count=0;h.frustumCulled=false;h.layers.set(1);trainRoot.add(h);NT.hull[fam][t]={m:h,n:0,k:hk};
  for(const [liv,M] of Object.entries(F.livs)){const S=M.carLines(L,nf,nr,null),ig=new THREE.InstancedBufferGeometry(),at={};
-  ig.setAttribute('position',new THREE.Float32BufferAttribute(S.p,3));ig.setAttribute('col',new THREE.Float32BufferAttribute(S.c,3));
+  ig.setAttribute('position',new THREE.Float32BufferAttribute(S.p,3));ig.setAttribute('col',new THREE.Float32BufferAttribute(S.c,3));ig.setAttribute('win',new THREE.Float32BufferAttribute(S.w,1));
   for(const k of['m0','m1','m2','m3']){at[k]=new THREE.InstancedBufferAttribute(new Float32Array(NMAX*4),4).setUsage(DYN);ig.setAttribute(k,at[k]);}
-  at.ik=new THREE.InstancedBufferAttribute(new Float32Array(NMAX),1).setUsage(DYN);ig.setAttribute('ik',at.ik);ig.instanceCount=0;
+  at.ik=new THREE.InstancedBufferAttribute(new Float32Array(NMAX),1).setUsage(DYN);ig.setAttribute('ik',at.ik);at.iw=new THREE.InstancedBufferAttribute(new Float32Array(NMAX),1).setUsage(DYN);ig.setAttribute('iw',at.iw);ig.instanceCount=0;
   const l=new THREE.LineSegments(ig,instLineMat);l.frustumCulled=false;l.layers.set(1);trainRoot.add(l);NT.lines[liv][t]={g:ig,at,n:0};}}}
 const N7X=27/2-1.1,N7L=[1.42,1.08];
 const DET2=3500*3500;let detailOK=true;
 function addDetailed(tr,c,n,P,k){const t=c===0?'front':c===n-1?'rear':'mid',lv=tr.liv||(tr.type==='nozomi'?'noz':'kyu'),fm=LIVFAM[lv],Lt=NT.lines[lv][t],O=NT.occ[fm][t],H=NT.hull[fm][t];if(Lt.n>=NMAX||O.n>=NMAX)return false;
  const rx=P.cx-ORG.x,ry=P.cy-ORG.y,rz=P.cz-ORG.z,i=Lt.n++,j=i*4,a=Lt.at;
  a.m0.array[j]=P.fx;a.m0.array[j+1]=P.fy;a.m0.array[j+2]=P.fz;a.m0.array[j+3]=0;a.m1.array[j]=P.ux;a.m1.array[j+1]=P.uy;a.m1.array[j+2]=P.uz;a.m1.array[j+3]=0;
- a.m2.array[j]=P.sx;a.m2.array[j+1]=P.sy;a.m2.array[j+2]=P.sz;a.m2.array[j+3]=0;a.m3.array[j]=rx;a.m3.array[j+1]=ry;a.m3.array[j+2]=rz;a.m3.array[j+3]=1;a.ik.array[i]=k;
+ a.m2.array[j]=P.sx;a.m2.array[j+1]=P.sy;a.m2.array[j+2]=P.sz;a.m2.array[j+3]=0;a.m3.array[j]=rx;a.m3.array[j+1]=ry;a.m3.array[j+2]=rz;a.m3.array[j+3]=1;a.ik.array[i]=k;a.iw.array[i]=Math.max(k,P.tun*1.3);
  M4.set(P.fx,P.ux,P.sx,rx,P.fy,P.uy,P.sy,ry,P.fz,P.uz,P.sz,rz,0,0,0,1);O.m.setMatrixAt(O.n++,M4);H.m.setMatrixAt(H.n,M4);H.k.array[H.n]=k;H.n++;return true;}
 function resetDetailed(){trainRoot.position.copy(ORG);for(const liv in NT.lines)for(const t in NT.lines[liv])NT.lines[liv][t].n=0;for(const f in NT.occ)for(const t in NT.occ[f]){NT.occ[f][t].n=0;NT.hull[f][t].n=0;}}
 function flushDetailed(){for(const liv in NT.lines)for(const t in NT.lines[liv]){const L=NT.lines[liv][t];L.g.instanceCount=L.n;for(const k in L.at)L.at[k].needsUpdate=true;}
@@ -978,23 +978,23 @@ function wv(q,P,k){const i=nv*3;DP[i]=P.cx+q[0]*P.fx+q[1]*P.ux+q[2]*P.sx;DP[i+1]
 const PQ={},HP0={fx:1,fy:0,fz:0,ux:0,uy:1,uz:0,sx:0,sy:0,sz:1,cx:0,cy:0,cz:0,tun:0};
 const FULL=[.6,3.6,1.68],TIP=[.95,1.45,.3];
 function drawN700(tr,st){const head=st.s+tr.dir*tr.len/2,n=tr.cl.length;let acc=0;
- for(let c=0;c<n;c++){const L=tr.cl[c],cs=head-tr.dir*(acc+L/2);acc+=L+.6;const P=pose(tr,cs,PQ),h=L/2,k=1-.78*P.tun;
-  if(detailOK&&(P.cx-ORG.x)**2+(P.cy-ORG.y)**2+(P.cz-ORG.z)**2<DET2&&addDetailed(tr,c,n,P,k)){const lp=FAMS[tr.fam||'n7'].lamp,lx=lp[0]+(L-FAMS[tr.fam||'n7'].end)/2;if(c===0)for(const z of[-lp[2],lp[2]])light(P,lx,lp[1],z,[5,5,4.6],4);if(c===n-1)for(const z of[-lp[2],lp[2]])light(P,-lx,lp[1],z,[4,.2,.1],3.5);continue;}
+ for(let c=0;c<n;c++){const L=tr.cl[c],cs=head-tr.dir*(acc+L/2);acc+=L+.6;const P=pose(tr,cs,PQ),h=L/2,k=1-.94*P.tun,lb=1+1.6*P.tun;
+  if(detailOK&&(P.cx-ORG.x)**2+(P.cy-ORG.y)**2+(P.cz-ORG.z)**2<DET2&&addDetailed(tr,c,n,P,k)){const lp=FAMS[tr.fam||'n7'].lamp,lx=lp[0]+(L-FAMS[tr.fam||'n7'].end)/2;if(c===0)for(const z of[-lp[2],lp[2]])light(P,lx,lp[1],z,mul([5,5,4.6],lb),4*lb);if(c===n-1)for(const z of[-lp[2],lp[2]])light(P,-lx,lp[1],z,mul([4,.2,.1],lb),3.5*lb);continue;}
   if(nv+44>MAXV||ni>=MAXI)return;
   const secs=c===0?[[-h,FULL],[h-9,FULL],[h,TIP]]:c===n-1?[[-h,TIP],[-h+9,FULL],[h,FULL]]:[[-h,FULL],[h,FULL]];let prev=null;
   for(const [x,s] of secs){const cr=[[x,s[0],-s[2]],[x,s[0],s[2]],[x,s[1],s[2]],[x,s[1],-s[2]]];for(let j=0;j<4;j++){wv(cr[j],P,k);wv(cr[(j+1)%4],P,k);if(prev){wv(prev[j],P,k);wv(cr[j],P,k);}}prev=cr;}
   const xa=c===n-1?-h+9:-h,xb=c===0?h-9:h,mx=(xa+xb)/2,lx=xb-xa,oy=2.1;
   M4.set(P.fx*lx,P.ux*2.95,P.sx*3.36,P.cx+P.fx*mx+P.ux*oy,P.fy*lx,P.uy*2.95,P.sy*3.36,P.cy+P.fy*mx+P.uy*oy,P.fz*lx,P.uz*2.95,P.sz*3.36,P.cz+P.fz*mx+P.uz*oy,0,0,0,1);io.setMatrixAt(ni++,M4);
   {const lp=FAMS[tr.fam||'n7'].lamp,lx=lp[0]+(L-FAMS[tr.fam||'n7'].end)/2;
-   if(c===0)for(const z of[-lp[2],lp[2]])light(P,lx,lp[1],z,[5,5,4.6],4);
-   if(c===n-1)for(const z of[-lp[2],lp[2]])light(P,-lx,lp[1],z,[4,.2,.1],3.5);}}}
+   if(c===0)for(const z of[-lp[2],lp[2]])light(P,lx,lp[1],z,mul([5,5,4.6],lb),4*lb);
+   if(c===n-1)for(const z of[-lp[2],lp[2]])light(P,-lx,lp[1],z,mul([4,.2,.1],lb),3.5*lb);}}}
 let tf=1;
 function placeHero(tr,st,cars,dt){const head=st.s+tr.dir*tr.len/2;let acc=0;
  for(let c=0;c<8;c++){const L=tr.cl[c],cs=head-tr.dir*(acc+L/2);acc+=L+.6;const P=pose(tr,cs,PQ);
   const g=cars[c];g.visible=true;g.matrix.set(P.fx,P.ux,P.sx,P.cx,P.fy,P.uy,P.sy,P.cy,P.fz,P.uz,P.sz,P.cz,0,0,0,1);g.matrixWorldNeedsUpdate=true;
-  if(c===0)for(const l of HL)light(P,l[0],l[1],l[2],[6,6,5.5],6);if(c===7)for(const l of HL)light(P,-l[0],l[1],l[2],[5,.25,.12],5);
+  const lb=1+1.6*P.tun;if(c===0)for(const l of HL)light(P,l[0],l[1],l[2],mul([6,6,5.5],lb),6*lb);if(c===7)for(const l of HL)light(P,-l[0],l[1],l[2],mul([5,.25,.12],lb),5*lb);
   /* each car dims on its own as it passes a portal, eased over a few frames */
-  const u=g.userData,tg=(1-.78*P.tun)*(mode==='board'&&FT===tr&&OB.view==='front'?.4:1);u.k+=(tg-u.k)*Math.min(1,dt*8);u.lm.uniforms.uMul.value=u.k;u.hm.uniforms.uMul.value=u.k;}}
+  const u=g.userData,tg=(1-.94*P.tun)*(mode==='board'&&FT===tr&&OB.view==='front'?.4:1),tw=Math.max(tg,P.tun*1.3);u.k+=(tg-u.k)*Math.min(1,dt*8);u.w=(u.w===undefined?tw:u.w+(tw-u.w)*Math.min(1,dt*8));u.lm.uniforms.uMul.value=u.k;u.lm.uniforms.uWin.value=u.w;u.hm.uniforms.uMul.value=u.k;}}
 /* far away, each train is a bright dot: a coloured halo with a near-white core (fades in from ~6 km out) */
 function dot(tr,st){if(np+2>MAXP)return;atT(tr,st.s,latFor(tr,st.s),A);const c=tr.hero?[1.1,1.3,1.8]:tr.sv.col,hv=tr===HOV.tr?1.8:1;
  const put=(col,sz)=>{const i=np*3;PP[i]=A[0];PP[i+1]=A[1]+3;PP[i+2]=A[2];PCL[i]=col[0];PCL[i+1]=col[1];PCL[i+2]=col[2];PS[np]=sz;PK[np]=1;np++;};
@@ -1007,7 +1007,7 @@ const rgMat=lineMat({nofade:true}),rgL=new THREE.LineSegments(rgG,rgMat);rgL.fru
 function railGlow(){const tr=FT,d=tr.dir,ax=(tr.hero?SPEC500.bog[0]:FAMS[tr.fam||'n7'].ax)-1.25,head=fs.s+d*(tr.len/2-ax),tail=fs.s-d*(tr.len/2-ax);let n=0;const A2=[0,0,0],B2=[0,0,0];
  const put=(a,b,c0,c1)=>{const i=n*6;rgPos.set(a,i);rgPos.set(b,i+3);rgCol.set(c0,i);rgCol.set(c1,i+3);n++;};
  const run=(s0,sg,L,c)=>{for(const g of[-.75,.75]){let pa=null,ka=0;for(let u=0;u<=L+1e-6;u+=RG_ST){const s=s0+sg*u;atT(tr,s,latFor(tr,s)+g,A2);A2[1]+=.06;
-   const f=1-u/L,k=f*f*(tunT(tr,s)>.5?.6:1)*(1-ovf);if(pa)put(pa,A2.slice(),mul(c,ka),mul(c,k));pa=A2.slice();ka=k;}}};
+   const f=1-u/L,k=f*f*(1+1.4*tunT(tr,s))*(1-ovf);if(pa)put(pa,A2.slice(),mul(c,ka),mul(c,k));pa=A2.slice();ka=k;}}};
  run(head,d,RG_AH,[2.6,2.6,2.6]);run(tail,-d,RG_BH,[4.2,.3,.18]);
  rgG.setDrawRange(0,n*2);rgG.attributes.position.needsUpdate=true;rgG.attributes.col.needsUpdate=true;}
 
