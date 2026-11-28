@@ -326,10 +326,10 @@ for(let i=0;i<=N;i++){if(!BRG[i]||TUN[i])continue;const g=Math.max(hs[i],0),top=
 {const HC2=mul(PORT,1.2),HD=mul(PORT,.8),HL=20,ha=(t,w,h)=>{if(t<.2)return [-w,t/.2*h];if(t>.8)return [w,(1-t)/.2*h];const an=Math.PI*(1-(t-.2)/.6);return [w*Math.cos(an),h+w*Math.sin(an)];};
  for(let i=1;i<=N;i++){if(BRK[i]||TUN[i]===TUN[i-1])continue;const j=TUN[i]?i:i-1,sg=TUN[i]?-1:1,s0=j*DS,Lj=LINES[LOF[j]],A=[0,0,0];
   const pa=(u,o,y)=>{const ss=Math.min(Math.max(s0+sg*u,Lj.S0),Lj.S1);at(ss,o,A);return [A[0],A[1]+y-.5,A[2]];};
-  /* headwall: 22 m wide, 12.5 m high, its arch opening, and wingwalls splaying back into the hillside */
+  /* headwall: 22 m wide, 12.5 m high, its arch opening, and wingwalls splaying out from the face, away from the hillside */
   {let p=null;for(let k=0;k<=24;k++){const [u,v]=ha(k/24,6.4,4.3);const q=pa(0,u,v);if(p)sS.add(p,q,HC2);p=q;}}
   sS.add(pa(0,-11,0),pa(0,-11,12.5),HD);sS.add(pa(0,11,0),pa(0,11,12.5),HD);sS.add(pa(0,-11,12.5),pa(0,11,12.5),HD);sS.add(pa(0,-11,11.8),pa(0,11,11.8),mul(HD,.6));
-  for(const sd of[-1,1]){sS.add(pa(0,sd*11,12.5),pa(-6,sd*16,4),mul(HD,.8));sS.add(pa(-6,sd*16,4),pa(-6,sd*16,0),mul(HD,.6));sS.add(pa(0,sd*11,0),pa(-6,sd*16,0),mul(HD,.6));}}}
+  for(const sd of[-1,1]){sS.add(pa(0,sd*11,12.5),pa(6,sd*16,4),mul(HD,.8));sS.add(pa(6,sd*16,4),pa(6,sd*16,0),mul(HD,.6));sS.add(pa(0,sd*11,0),pa(6,sd*16,0),mul(HD,.6));}}}
 /* tunnel bores: an arch ring every 50 m plus crown, shoulder and wall-foot lines, so tunnels read from inside and out */
 const sTun=new Seg(),TUNC=[.12,.32,.5],arch=(t)=>{if(t<.2)return [-4.8,t/.2*3.5];if(t>.8)return [4.8,(1-t)/.2*3.5];const an=Math.PI*(1-(t-.2)/.6);return [4.8*Math.cos(an),3.5+4.8*Math.sin(an)];};
 for(let i=0;i<=N;i++){if(!TUN[i])continue;let p=null;for(let k=0;k<=16;k++){const [u,v]=arch(k/16),q=sp(i,u);q[1]+=v-.5;if(p)sTun.add(p,q,TUNC);p=q;}}
