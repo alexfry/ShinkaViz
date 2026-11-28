@@ -1162,7 +1162,21 @@ function tourEvent(tr,st){const v=st.v*3.6,ne=tr.ev[st.i+1],sp=Math.max(speed,1)
  const h=st.s+tr.dir*tr.len/2;for(let j=8;j<=30;j++){const u=h+j*DS;if(u>tr.R.U)break;if(tunT(tr,u)>.5&&tunT(tr,u-DS)<.5)return {sc:1.6,shot:'portal',why:['トンネル','Tunnel ahead',null]};}
  if(v>255)return {sc:1.2+(v-255)/60,shot:['flyby','catch','leave'][Math.random()*3|0],why:['高速','Flat out',null]};
  return null;}
-const hopDur=d=>Math.min(14,Math.max(5,4+d/25000))*1000;
+/* camera flights between trains: a smooth zoom-and-pan (van Wijk and Nuij's optimal path) between two orbits
+   (target, distance, pitch, heading, lens), so the camera rises as far as it needs to see both ends and the apparent speed
+   stays even; then eased gently in and out */
+const sm5=x=>x*x*x*(x*(x*6-15)+10);
+function orbOf(P,Tg,fov){const x=P.x-Tg.x,y=P.y-Tg.y,z=P.z-Tg.z,r=Math.max(1,Math.hypot(x,y,z));return {cx:Tg.x,cy:Tg.y,cz:Tg.z,r,p:Math.asin(Math.max(-1,Math.min(1,y/r))),yw:Math.atan2(z,x),f:fov};}
+const RHO=1.3;
+function vwPath(a,b){const w0=a.r*1.2,w1=b.r*1.2,dx=b.cx-a.cx,dz=b.cz-a.cz,d2=dx*dx+dz*dz,d1=Math.sqrt(d2),r2=RHO*RHO,r4=r2*r2;
+ if(d1<1e-3){const S=Math.log(w1/w0)/RHO;return {S:Math.abs(S),at:t=>[a.cx+t*dx,a.cz+t*dz,w0*Math.exp(RHO*t*S)/1.2]};}
+ const b0=(w1*w1-w0*w0+r4*d2)/(2*w0*r2*d1),b1=(w1*w1-w0*w0-r4*d2)/(2*w1*r2*d1),q0=Math.log(Math.sqrt(b0*b0+1)-b0),q1=Math.log(Math.sqrt(b1*b1+1)-b1),S=(q1-q0)/RHO;
+ return {S,at:t=>{const s=t*S,c=Math.cosh(q0),u=w0/(r2*d1)*(c*Math.tanh(RHO*s+q0)-Math.sinh(q0));return [a.cx+u*dx,a.cz+u*dz,w0*c/Math.cosh(RHO*s+q0)/1.2];}};}
+function flyAt(a,b,t){const P=vwPath(a,b),[cx,cz,r]=P.at(t),hi=Math.max(a.r,b.r),k=ss(0,1,(Math.log(r)-Math.log(hi))/1.2);
+ let p=a.p+(b.p-a.p)*t;p+=(1.45-p)*k;const yw=lerpA(a.yw,b.yw,t),ty=a.cy+(b.cy-a.cy)*t;
+ T.set(cx,ty,cz);cam.position.set(cx+Math.cos(yw)*Math.cos(p)*r,ty+Math.sin(p)*r,cz+Math.sin(yw)*Math.cos(p)*r);cam.fov=a.f+(b.f-a.f)*t;}
+const flyDur=S=>Math.min(18,Math.max(6,4.5+Math.abs(S)*1.5))*1000;
+const hopDur=d=>Math.min(18,Math.max(6,6+d/20000))*1000;
 function tourPick(){const here=[FP0.cx,FP0.cz],c=[];
  for(const tr of trains){if(tr===FT||!runningAt(tr,simT)||TOUR.recent.includes(tr))continue;const st=stateAt(tr,simT,{});if(!st)continue;const ev=tourEvent(tr,st);if(!ev)continue;
   atT(tr,st.s,0,Q);const d=Math.hypot(Q[0]-here[0],Q[2]-here[1]);if(ev.eta!==undefined&&ev.eta<hopDur(d)/1000+6)continue;c.push([ev.sc*Math.exp(-d/120000)*(.6+Math.random()*.8),tr,ev,d]);}
@@ -1174,25 +1188,19 @@ function tourHop(now){const pk=tourPick();if(!pk){TOUR.n=0;nextShot(now);return;
  if(ev.shot==='arrive'&&SHOTS.arrive.ok())startShot('arrive',now);else if(SHOTS[ev.shot]&&SHOTS[ev.shot].ok())startShot(ev.shot,now);else startShot(['track','catch','heli'].find(k=>SHOTS[k].ok())||'heli',now);
  const w=ev.why,nm=tName(tr);TOUR.why=`${w[0]} ${w[1]}${w[2]?' · '+w[2].name:''} — ${nm[1]}`;
  TOUR.hops++;const big=TOUR.hops>=3&&Math.random()<.4;if(big)TOUR.hops=0;
- TOUR.fly={p0,t0,f0,t:now,dur:hopDur(d),big};
- if(big){const D=overDist(),a=1.5;TOUR.fly.O=new THREE.Vector3(CX,D*Math.sin(a),CZ+D*Math.cos(a));TOUR.fly.OT=new THREE.Vector3(CX,0,CZ);TOUR.fly.dur=22000;TOUR.why='全体 Overview → '+TOUR.why;}}
+ const A=orbOf(p0,t0,f0);cine.t0=now;SHOTS[cine.shot].upd(0);const B0=orbOf(cam.position,T,cam.fov);
+ TOUR.fly={A,t:now,big,dur:flyDur(vwPath(A,B0).S)};
+ if(big){const O={cx:CX,cy:0,cz:CZ,r:overDist(),p:1.5,yw:Math.PI/2,f:50};TOUR.fly.O=O;TOUR.fly.d1=flyDur(vwPath(A,O).S)*1.15;TOUR.fly.d2=flyDur(vwPath(O,B0).S)*1.15;TOUR.why='全体 Overview → '+TOUR.why;}
+ cam.position.copy(p0);T.copy(t0);cam.fov=f0;}
 function tourCam(now){if(TOUR.fly&&!cine.shot)TOUR.fly=null;   /* a train picked by hand mid-flight cancels the flight */
- if(TOUR.fly&&TOUR.fly.big){const F=TOUR.fly,u=Math.min(1,(now-F.t)/F.dur),sm=x=>{x=Math.min(1,Math.max(0,x));return x*x*x*(x*(x*6-15)+10);};
-  /* out to the whole network (35%), hold (25%), back down to the next train (40%); height eases on a log scale */
-  cine.t0=now;SHOTS[cine.shot].upd(0);const p1=cam.position.clone(),t1=T.clone(),f1=cam.fov;let A,B,AT,BT,e,fa,fb;
-  if(u<.35){A=F.p0;AT=F.t0;B=F.O;BT=F.OT;e=sm(u/.35);fa=F.f0;fb=50;}else if(u<.6){A=B=F.O;AT=BT=F.OT;e=0;fa=fb=50;}else{A=F.O;AT=F.OT;B=p1;BT=t1;e=sm((u-.6)/.4);fa=50;fb=f1;}
-  /* interpolate as an orbit: target, log distance, pitch and heading, so the camera always looks down at where it is going */
-  const orb=(P,Tg)=>{const x=P.x-Tg.x,y=P.y-Tg.y,z=P.z-Tg.z,r=Math.max(1,Math.hypot(x,y,z));return [Math.log(r),Math.asin(Math.max(-1,Math.min(1,y/r))),Math.atan2(z,x)];};
-  const oa=orb(A,AT),ob=orb(B,BT),r=Math.exp(oa[0]+(ob[0]-oa[0])*e),pt2=oa[1]+(ob[1]-oa[1])*e,yw=lerpA(oa[2],ob[2],e);
-  T.lerpVectors(AT,BT,e);cam.position.set(T.x+Math.cos(yw)*Math.cos(pt2)*r,T.y+Math.sin(pt2)*r,T.z+Math.sin(yw)*Math.cos(pt2)*r);cam.fov=fa+(fb-fa)*e;
-  const dd=cam.position.distanceTo(T);$('#shot').textContent=TOUR.why;if(u>=1){TOUR.fly=null;cine.t0=now;}
-  cam.near=Math.max(.5,dd*.02);cam.far=dd*5+160000;ovf=ss(20000,300000,dd);U.uFadeNear.value=Math.max(30000,dd*3);U.uFadeFar.value=Math.max(150000,dd*6);return;}
- if(TOUR.fly){const F=TOUR.fly,u=Math.min(1,(now-F.t)/F.dur),e=u*u*u*(u*(u*6-15)+10),lift=Math.pow(Math.sin(Math.PI*u),1.5);   /* smootherstep travel, a soft rise and fall */
-  cine.t0=now;SHOTS[cine.shot].upd(0);const p1=cam.position.clone(),t1=T.clone(),f1=cam.fov,dist=F.p0.distanceTo(p1);
-  cam.position.lerpVectors(F.p0,p1,e);cam.position.y+=Math.min(dist*.3,25000)*lift;T.lerpVectors(F.t0,t1,e);
-  cam.fov=f1+(F.f0-f1)*(1-e)+20*lift*Math.min(1,dist/20000);
-  $('#shot').textContent=TOUR.why;if(u>=1){TOUR.fly=null;cine.t0=now;}
-  cam.near=Math.max(.5,cam.position.distanceTo(T)*.02);cam.far=300000;ovf=0;U.uFadeNear.value=30000;U.uFadeFar.value=150000;return;}
+ if(TOUR.fly){const F=TOUR.fly,el=now-F.t;
+  cine.t0=now;SHOTS[cine.shot].upd(0);const B=orbOf(cam.position,T,cam.fov);let a,b,t,done=false;
+  if(F.big){const d1=F.d1,hold=4000,d2=F.d2;
+   if(el<d1){a=F.A;b=F.O;t=el/d1;}else if(el<d1+hold){a=b=F.O;t=0;}else{a=F.O;b=B;t=(el-d1-hold)/d2;done=t>=1;}}
+  else{a=F.A;b=B;t=el/F.dur;done=t>=1;}
+  flyAt(a,b,sm5(Math.min(1,t)));
+  $('#shot').textContent=TOUR.why;if(done){TOUR.fly=null;cine.t0=now;}
+  const dd=cam.position.distanceTo(T);cam.near=Math.max(.5,dd*.02);cam.far=dd*5+160000;ovf=ss(20000,300000,dd);U.uFadeNear.value=Math.max(30000,dd*3);U.uFadeFar.value=Math.max(150000,dd*6);return;}
  const done=!cine.shot||SHOTS[cine.shot].upd((now-cine.t0)/1000);
  if(done){TOUR.n++;if(fs.stop>=0||fs.v<20)TOUR.n=TOUR.max;if(TOUR.n>=TOUR.max){tourHop(now);if(TOUR.fly)return tourCam(now);}else{nextShot(now);const sh=SHOTS[cine.shot],nm=tName(FT);$('#shot').textContent=`${sh.ja} ${sh.en} — ${nm[1]}`;}SHOTS[cine.shot].upd(0);}
  cam.near=cine.shot==='onboard'?.12:Math.max(.5,cam.position.distanceTo(T)*.05);cam.far=160000;ovf=0;U.uFadeNear.value=30000;U.uFadeFar.value=150000;}
@@ -1216,7 +1224,11 @@ function boardCam(){const tr=FT,v=OB.view,n500=!!tr.hero;let P,lx,ly,lz,dx,dy,dz
  T.set(wx+(ax*P.fx+ay*P.ux+az*P.sx)*100,wy+(ax*P.fy+ay*P.uy+az*P.sy)*100,wz+(ax*P.fz+ay*P.uz+az*P.sz)*100);cam.up.set(P.ux,P.uy,P.uz);
  cam.fov=OB.fov;cam.near=.12;cam.far=160000;ovf=0;U.uFadeNear.value=25000;U.uFadeFar.value=120000;}
 function updCam(now){HCUT.value=mode==='board'?(OB.view==='front'?14:20):0;if(mode!=='board')cam.up.set(0,1,0);
- if(mode==='cine')cineCam(now);else if(mode==='plat')platCam();else if(mode==='board')boardCam();else orbitCam(now);cam.lookAt(T);cam.updateProjectionMatrix();}
+ if(mode==='cine')cineCam(now);else if(mode==='plat')platCam();else if(mode==='board')boardCam();else orbitCam(now);cam.lookAt(T);
+ /* cinematic and tour shots are framed for a landscape screen (16:10): on narrower screens keep the same horizontal
+    coverage by widening the vertical field (projection only; shots keep their design value) */
+ if(mode==='cine'&&cam.aspect<1.6){const fv=cam.fov,h=2*Math.atan(Math.tan(fv*Math.PI/360)*1.6);cam.fov=Math.min(105,2*Math.atan(Math.tan(h/2)/cam.aspect)*180/Math.PI);cam.updateProjectionMatrix();cam.fov=fv;}
+ else cam.updateProjectionMatrix();}
 
 const ptrs=new Map();let pinch=0;
 const clampPitch=p=>Math.min(1.45,Math.max(lerp(-.05,.15,ss(2000,100000,ORB.dist)),p));
