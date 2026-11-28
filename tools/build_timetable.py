@@ -19,7 +19,7 @@ from html.parser import HTMLParser
 BASE = 'https://timetable.jr-odekake.net'
 # station timetable ids: <station><line 002 = Tokaido/Sanyo/Kyushu Shinkansen><direction 001/002>
 # whole-line tables (every train on the line that day): Tokaido-Sanyo-Kyushu down and up, Hokuriku down
-LINE_PAGES = ['1796', '2229', '2829']
+LINE_PAGES = ['1796', '2229', '2829', '2831']   # 2831: Hokuriku up (Tsuruga~Kanazawa~Takasaki~Tokyo)
 STATION_PAGES = ['2815002001', '2815002002',   # Shin-Osaka
                  '3449002001', '3449002002',   # Okayama
                  '3863002001', '3863002002',   # Hiroshima
