@@ -290,8 +290,17 @@ for(let k=0;k<NS;k++){for(const dr of[1,-1]){const o1=8.9,o2=stations[k].major?1
  const b=atK(k,PC[k],0,[0,0,0]);sS.add2(b,[b[0],b[1]+120,b[2]],[1.1,1.3,1.8],[0,.02,.05]);
  if(stations[k].ja==='東京')sS.add2(b,[b[0],b[1]+14000,b[2]],[3,2.6,1.6],[0,0,0]);else if(HUB.has(stations[k].ja))sS.add2(b,[b[0],b[1]+5000,b[2]],[1.1,1.4,2],[0,0,0]);}
 const WIRE=[.05,.2,.32],POLE=[.035,.13,.22];
-for(const dr of[1,-1]){let p=sp(0,dr*2.15);p[1]+=5;for(let i=1;i<=N;i++){const q=sp(i,dr*2.15);q[1]+=5;if(!BRK[i])sW.add(p,q,TUN[i]?mul(WIRE,.3):WIRE);p=q;}}
-for(let i=0;i<=N;i++){if(TUN[i])continue;const s=i*DS;if(Math.abs(s-PC[nearestK(s)])<640)continue;for(const dr of[1,-1]){const b=sp(i,dr*5.3);sW.add(b,[b[0],b[1]+7.2,b[2]],POLE);const e=sp(i,dr*1.2);e[1]+=6.6;sW.add([b[0],b[1]+6.6,b[2]],e,POLE);}}
+/* overhead line: contact wire at 5.0 m and the messenger above it at 6.2 m, with droppers midway between masts */
+for(const dr of[1,-1])for(const [h,k] of[[5,1],[6.2,.6]]){let p=sp(0,dr*2.15);p[1]+=h;for(let i=1;i<=N;i++){const q=sp(i,dr*2.15);q[1]+=h;if(!BRK[i])sW.add(p,q,mul(TUN[i]?mul(WIRE,.3):WIRE,k));p=q;}}
+const upH=(q,h)=>[q[0],q[1]+h,q[2]];
+for(let i=0;i<=N;i++){if(TUN[i])continue;const s=i*DS;if(Math.abs(s-PC[nearestK(s)])<640)continue;
+ if(i%3===0){/* portal gantry: a mast each side and a box truss across both tracks (two chords, verticals and diagonals) */
+  const L=sp(i,-5.3),R=sp(i,5.3);for(const b of[L,R]){sW.add(b,upH(b,7.8),POLE);const b2=[b[0]+TX[i]*.35,b[1],b[2]+TZ[i]*.35];sW.add(b2,upH(b2,7.8),mul(POLE,.7));}
+  const n=8;let pt=null,pb=null;for(let k=0;k<=n;k++){const o=-5.3+10.6*k/n,t=upH(sp(i,o),7.8),bt=upH(sp(i,o),7.0);if(pt){sW.add(pt,t,POLE);sW.add(pb,bt,POLE);sW.add(k%2?pt:pb,k%2?bt:t,mul(POLE,.7));}sW.add(t,bt,mul(POLE,.7));pt=t;pb=bt;}
+  for(const dr of[1,-1]){const h=upH(sp(i,dr*2.15),7.0);sW.add(h,upH(sp(i,dr*2.15),6.2),mul(POLE,.8));}}
+ else for(const dr of[1,-1]){/* single mast with a cantilever: the arm out over the track and a diagonal stay above it */
+  const b=sp(i,dr*5.3);sW.add(b,upH(b,7.6),POLE);const e=upH(sp(i,dr*1.6),6.6),m=upH(sp(i,dr*1.6),6.2);sW.add(upH(b,6.6),e,POLE);sW.add(upH(b,7.6),e,mul(POLE,.8));sW.add(e,m,mul(POLE,.6));}
+ if(i<N&&!BRK[i+1]&&!TUN[i+1])for(const dr of[1,-1]){const a=sp(i,dr*2.15),c=sp(i+1,dr*2.15),mm=[(a[0]+c[0])/2,(a[1]+c[1])/2,(a[2]+c[2])/2];sW.add(upH(mm,5),upH(mm,6.2),mul(WIRE,.5));}}
 let minX=1e30,maxX=-1e30,minZ=1e30,maxZ=-1e30;for(let i=0;i<=N;i++){minX=Math.min(minX,PX[i]);maxX=Math.max(maxX,PX[i]);minZ=Math.min(minZ,PZ[i]);maxZ=Math.max(maxZ,PZ[i]);}
 const CX=(minX+maxX)/2,CZ=(minZ+maxZ)/2;
 if(!LIVE&&Math.max(maxX-minX,maxZ-minZ)<900000){const G=1000,x0=minX-40000,z0=minZ-80000,nx=Math.ceil((maxX+40000-x0)/G)+1,nz=Math.ceil((maxZ+50000-z0)/G)+1,h=new Float32Array(nx*nz);
@@ -304,12 +313,29 @@ if(!LIVE&&Math.max(maxX-minX,maxZ-minZ)<900000){const G=1000,x0=minX-40000,z0=mi
    const m=MS[k];for(let q=0;q<m.length;q+=2)sC.add(e(m[q]),e(m[q+1]),col);}}}
 /* viaducts (OSM bridge flags) and tunnel portals */
 const DECK=[.06,.22,.36],PIER=[.04,.15,.26],PORT=[.3,.7,1.0];
-for(const dr of[1,-1])for(const [o,dy] of[[5.6,-.3],[5.6,1.3]]){let p=null;for(let i=0;i<=N;i++){if(!BRG[i]||BRK[i]){p=null;if(!BRG[i])continue;}const q=sp(i,dr*o);q[1]+=dy;if(p)sW.add(p,q,DECK);p=q;}}
-for(let i=0;i<=N;i++){if(!BRG[i]||TUN[i])continue;const g=Math.max(hs[i],0),top=PY[i]-1.2;if(top-g<3)continue;
- const l=sp(i,-5.6),r=sp(i,5.6);l[1]=r[1]=top;sW.add(l,r,PIER);for(const o of[-2.6,2.6]){const a=sp(i,o);a[1]=top;sW.add(a,[a[0],g,a[2]],PIER);}}
-for(let i=1;i<=N;i++){if(BRK[i]||TUN[i]===TUN[i-1])continue;const j=TUN[i]?i:i-1;let p=null;
- for(let k=0;k<=24;k++){const t=k/24;let u,v;if(t<.2){u=-4.8;v=t/.2*3.5;}else if(t>.8){u=4.8;v=(1-t)/.2*3.5;}else{const an=Math.PI*(1-(t-.2)/.6);u=4.8*Math.cos(an);v=3.5+4.8*Math.sin(an);}
-  const q=sp(j,u);q[1]+=v-.5;if(p)sS.add(p,q,mul(PORT,1.2));p=q;}}
+/* deck: slab edge, soffit and the sound-barrier parapet (top and its inner face) */
+for(const dr of[1,-1])for(const [o,dy,k] of[[5.6,-.3,1],[5.6,1.3,1],[5.35,1.3,.6],[5.0,-1.6,.55]]){let p=null;for(let i=0;i<=N;i++){if(!BRG[i]||BRK[i]){p=null;if(!BRG[i])continue;}const q=sp(i,dr*o);q[1]+=dy;if(p)sW.add(p,q,mul(DECK,k));p=q;}}
+for(let i=0;i<=N;i++){if(!BRG[i]||TUN[i])continue;const g=Math.max(hs[i],0),top=PY[i]-1.6;if(top-g<3)continue;
+ /* cap beam (deeper in the middle), two square columns (0.9 m) and their footings; a tie beam halfway up on tall piers */
+ const P=(o,y)=>{const a=sp(i,o);a[1]=y;return a;},F=(o,y,f)=>{const a=sp(i,o);a[1]=y;return [a[0]+TX[i]*f,y,a[2]+TZ[i]*f];};
+ sW.add(P(-5.6,top),P(5.6,top),PIER);sW.add(P(-5.6,top),P(-3.4,top-1.2),PIER);sW.add(P(-3.4,top-1.2),P(3.4,top-1.2),PIER);sW.add(P(3.4,top-1.2),P(5.6,top),PIER);
+ for(const o of[-2.6,2.6]){for(const e of[-.45,.45])for(const f of[-.45,.45])sW.add(F(o+e,top-1.2,f),F(o+e,g,f),mul(PIER,f<0?.6:1));
+  for(const f of[-.9,.9])sW.add(F(o-.9,g+.3,f),F(o+.9,g+.3,f),mul(PIER,.6));}
+ if(top-g>9){const y=g+(top-g)*.5;sW.add(P(-2.15,y),P(2.15,y),mul(PIER,.8));sW.add(P(-2.15,y-.8),P(2.15,y-.8),mul(PIER,.6));}}
+/* Shinkansen tunnel mouths: a concrete headwall with splayed wingwalls, and an arched entrance hood (緩衝工, which eases the
+   pressure wave of a train entering) reaching ~20 m out, its side walls pierced by openings */
+{const HC2=mul(PORT,1.2),HD=mul(PORT,.8),HL=20,ha=(t,w,h)=>{if(t<.2)return [-w,t/.2*h];if(t>.8)return [w,(1-t)/.2*h];const an=Math.PI*(1-(t-.2)/.6);return [w*Math.cos(an),h+w*Math.sin(an)];};
+ for(let i=1;i<=N;i++){if(BRK[i]||TUN[i]===TUN[i-1])continue;const j=TUN[i]?i:i-1,sg=TUN[i]?-1:1,s0=j*DS,Lj=LINES[LOF[j]],A=[0,0,0];
+  const pa=(u,o,y)=>{const ss=Math.min(Math.max(s0+sg*u,Lj.S0),Lj.S1);at(ss,o,A);return [A[0],A[1]+y-.5,A[2]];};
+  /* headwall: 22 m wide, 12.5 m high, its arch opening, and wingwalls splaying back into the hillside */
+  {let p=null;for(let k=0;k<=24;k++){const [u,v]=ha(k/24,6.4,4.3);const q=pa(0,u,v);if(p)sS.add(p,q,HC2);p=q;}}
+  sS.add(pa(0,-11,0),pa(0,-11,12.5),HD);sS.add(pa(0,11,0),pa(0,11,12.5),HD);sS.add(pa(0,-11,12.5),pa(0,11,12.5),HD);sS.add(pa(0,-11,11.8),pa(0,11,11.8),mul(HD,.6));
+  for(const sd of[-1,1]){sS.add(pa(0,sd*11,12.5),pa(-6,sd*16,4),mul(HD,.8));sS.add(pa(-6,sd*16,4),pa(-6,sd*16,0),mul(HD,.6));sS.add(pa(0,sd*11,0),pa(-6,sd*16,0),mul(HD,.6));}
+  /* hood: arch rings every 4 m (outer and inner face at the mouth), longitudinal lines at foot, wall top and crown */
+  for(let u=0;u<=HL+1e-6;u+=4){const k0=u===0||u>=HL;for(const [w,h,c] of k0?[[6.4,4.3,HC2],[5.9,4.0,HD]]:[[6.4,4.3,mul(HD,.7)]]){let p=null;for(let k=0;k<=20;k++){const [x,y]=ha(k/20,w,h);const q=pa(u,x,y);if(p)sS.add(p,q,c);p=q;}}}
+  for(const t of[0,.2,.5,.8,1]){const [x,y]=ha(t,6.4,4.3);sS.add(pa(0,x,y),pa(HL,x,y),t===.5?HC2:HD);}
+  /* openings in the hood walls */
+  for(const sd of[-1,1])for(const u0 of[4.6,9.6,14.6]){const r=[pa(u0,sd*6.45,1.4),pa(u0+2.6,sd*6.45,1.4),pa(u0+2.6,sd*6.45,3.4),pa(u0,sd*6.45,3.4)];for(let k=0;k<4;k++)sS.add(r[k],r[(k+1)%4],HD);}}}
 /* tunnel bores: an arch ring every 50 m plus crown, shoulder and wall-foot lines, so tunnels read from inside and out */
 const sTun=new Seg(),TUNC=[.12,.32,.5],arch=(t)=>{if(t<.2)return [-4.8,t/.2*3.5];if(t>.8)return [4.8,(1-t)/.2*3.5];const an=Math.PI*(1-(t-.2)/.6);return [4.8*Math.cos(an),3.5+4.8*Math.sin(an)];};
 for(let i=0;i<=N;i++){if(!TUN[i])continue;let p=null;for(let k=0;k<=16;k++){const [u,v]=arch(k/16),q=sp(i,u);q[1]+=v-.5;if(p)sTun.add(p,q,TUNC);p=q;}}
