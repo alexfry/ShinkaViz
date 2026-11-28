@@ -1,17 +1,11 @@
 #!/usr/bin/env python3
-"""Probe (log only): JR Kyushu station timetables (tt_dep.cgi) for the Nishi-Kyushu Shinkansen."""
+"""Probe (log only): JR Kyushu tt_dep.cgi structure for Nagasaki."""
 import re, sys, os
-from urllib.parse import urljoin
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_timetable import fetch, text_lines
-u = 'https://www.jrkyushu-timetable.jp/jr-k_time/map_nagasaki.html'
-p = fetch(u, tries=2)
-A = re.findall(r'<area[^>]+href="([^"]*tt_dep\.cgi\?c=\d+)"[^>]*title="([^"]+)"', p)
-print('== areas', len(A)); [print('  ', h, t) for h, t in A if re.search(r'長崎|武雄|諫早|新大村|嬉野', t)]
-for h, t in A:
-    if t not in ('長崎', '武雄温泉'): continue
-    url = urljoin(u, h); q = fetch(url, tries=2)
-    print('\n== station', t, url); print(' / '.join(text_lines(q))[:1500])
-    for m in re.finditer(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', q, re.S):
-        tt = re.sub(r'<[^>]+>|\s+', ' ', m.group(2)).strip()
-        if 'cgi' in m.group(1): print('    ', urljoin(url, m.group(1)), '|', tt[:40])
+from build_timetable import fetch
+url = 'https://www.jrkyushu-timetable.jp/cgi-bin/jr-k_time/tt_dep.cgi?c=28533'
+q = fetch(url, tries=2)
+print('== len', len(q))
+for m in re.finditer(r'<(form|select|option|a|frame|iframe)[^>]*>', q): print('  TAG', m.group(0)[:200])
+i = q.find('かもめ'); print('== kamome at', i)
+print('== raw', re.sub(r'\s+', ' ', q[max(0, i - 3000):i + 3000]) if i >= 0 else re.sub(r'\s+', ' ', q[-6000:]))
