@@ -13,11 +13,10 @@ for u in [B + '/', B + '/line-timetable/', B + '/train-timetable/223831']:
     print('==', u, len(L)); [print('  ', l) for l in L[:120]]
     if 'train-timetable' in u:
         print('\n'.join(text_lines(p))[:1500])
-# line ids near the known ones
-for lid in list(range(1790, 1800)) + list(range(2225, 2235)) + list(range(2825, 2840)):
+for lid in [1797,1798,2234,2827,2831,2834,2835,2836,2837,2838,2839]:
     try:
         p = fetch(f'{B}/line-timetable/{lid}?date=20261130', tries=1)
     except Exception as e:
         continue
-    t = re.search(r'<title>(.*?)</title>', p, re.S)
-    print(lid, t.group(1).strip()[:80] if t else '', len(set(re.findall(r'train-timetable/(\d+)', p))))
+    L = text_lines(p); k = next((i for i, l in enumerate(L) if '新幹線' in l and ('上り' in l or '下り' in l or '~' in l)), None)
+    print(lid, '|', ' / '.join(L[k:k+3]) if k is not None else ' / '.join(L[:12]))
