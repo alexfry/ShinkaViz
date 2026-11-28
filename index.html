@@ -1091,8 +1091,8 @@ const autoEnd=cs=>FT.dir*(cs-heroHead())>-25?REL.head():REL.tail();
 const tele=d=>Math.min(50,Math.max(4,2*Math.atan(24/d)*180/Math.PI));
 const SHOTS={
  flyby:{ja:'通過',en:'Flyby',ok:()=>fs.stop<0,
-  start(){let s=heroHead()+FT.dir*(260+Math.random()*200);for(let k=0;k<12&&tunT(FT,s)>.5;k++)s+=FT.dir*300;cine.s=Math.min(Math.max(s,-300),FT.R.U+300);const mv=[[7+Math.random()*4,0,.3],[1.5,0,1.8+Math.random()*.8],[2,0,-1.6],[2.5,-2.2,.15]][Math.random()*4|0];cine.mv=mv;cine.sb=cine.s;beside(cine.s,(mv[1]<0?18:12)+Math.random()*10,mv[2]<0?9+Math.random()*4:1.5+Math.random()*3,cine.p);},
-  upd(t){cam.position.fromArray(moved(t));aimRel(autoEnd(cine.s),1.8);cam.fov=Math.min(55,Math.max(28,tele(cam.position.distanceTo(T))*1.6));return FT.dir*(heroHead()-FT.dir*FT.len-cine.s)>70||t>13;}},
+  start(){let s=heroHead()+FT.dir*(40+fs.v*(1.2+Math.random()*.8));   /* the nose arrives within 1-2 s */for(let k=0;k<12&&tunT(FT,s)>.5;k++)s+=FT.dir*300;cine.s=Math.min(Math.max(s,-300),FT.R.U+300);const mv=[[7+Math.random()*4,0,.3],[1.5,0,1.8+Math.random()*.8],[2,0,-1.6],[2.5,-2.2,.15]][Math.random()*4|0];cine.mv=mv;cine.sb=cine.s;beside(cine.s,(mv[1]<0?18:12)+Math.random()*10,mv[2]<0?9+Math.random()*4:1.5+Math.random()*3,cine.p);},
+  upd(t){cam.position.fromArray(moved(t));aimRel(autoEnd(cine.s),1.8);cam.fov=Math.min(55,Math.max(28,tele(cam.position.distanceTo(T))*1.6));return FT.dir*(heroHead()-FT.dir*FT.len-cine.s)>12||t>13;}},   /* ends as the tail clears the camera */
  track:{ja:'並走',en:'Tracking',ok:()=>fs.stop<0,start(){cine.u=Math.random()<.5?0:1;},
   upd(t){const f=Math.min(1,t/10),u=cine.u?1-f:f,s=heroHead()-FT.dir*FT.len*(.95-.85*u);cam.position.fromArray(beside(s,13,2.2,Q));T.fromArray(onTrain(s+FT.dir*35,1.8,Q2));cam.fov=40;return t>10;}},
  catch:{ja:'追いつく',en:'Aerial, catching up',ok:()=>fs.stop<0&&fs.v>40,
