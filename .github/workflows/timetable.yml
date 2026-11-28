@@ -1,4 +1,4 @@
-# Rebuilds data/sanyo-timetable.js every morning (Japan time) from JR West's timetable site, commits it if it changed,
+# Rebuilds data/sanyo-timetable.js every morning (Japan time) from JR West's, JR East's and JR Kyushu's timetable sites, commits it if it changed,
 # and asks GitHub Pages to republish. Run it by hand from the Actions tab ("Run workflow") to refresh now.
 name: Timetable
 
@@ -48,11 +48,17 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/sanyo-timetable.js
-          if git diff --cached --quiet; then echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
-          git commit -m "Timetable for $(date -u -d '+9 hours' +%Y-%m-%d)"
-          git pull --rebase -q origin main && git push
-          echo "changed=true" >> "$GITHUB_OUTPUT"
+          # the fresh file wins: an earlier run may have pushed its own copy meanwhile, so rebase onto main and re-apply it
+          cp data/sanyo-timetable.js /tmp/tt.js
+          for i in 1 2 3; do
+            git fetch -q origin main && git reset -q --hard origin/main && cp /tmp/tt.js data/sanyo-timetable.js
+            git add data/sanyo-timetable.js
+            if git diff --cached --quiet; then echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+            git commit -qm "Timetable for $(date -u -d '+9 hours' +%Y-%m-%d)"
+            if git push -q origin HEAD:main; then echo "changed=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            sleep 10
+          done
+          exit 1
 
       # pushes made with the workflow token don't start a Pages build on their own
       - name: Republish GitHub Pages
