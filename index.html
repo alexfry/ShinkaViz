@@ -537,7 +537,7 @@ const SPEC500={LN:15,MR:40,NU:2.3,skirt:.32,waist:.43,bog:[5.7,23.23],nl:d=>3+6*
   const loop=(d0,d1,hw,peak,col)=>{for(const sd of[-1,1]){let p=null;for(let k=0;k<=28;k++){const u=k/28,f=u<peak?Math.sin(Math.PI/2*u/peak):Math.cos(Math.PI/2*(u-peak)/(1-peak)),q=pt(d0+(d1-d0)*u,sd*hw*Math.pow(Math.max(0,f),.55),.04);if(p)S.add(p,q,col);p=q;}}};
   loop(2.66,9.2,1.1,.42,cf);
   /* glazing traced from the plan view: [d, z] outlines, z>0 = right-hand side. Note the off-centre frame and unequal rear panes. */
-  for(const pane of GLASS){const sm=catmull([...pane,pane[0]],-4);let p=null;for(const [d,z] of sm){const q=pt(d,z,.05);if(p)S.add(p,q,cc);p=q;}}
+  S.win=1;for(const pane of GLASS){const sm=catmull([...pane,pane[0]],-4);let p=null;for(const [d,z] of sm){const q=pt(d,z,.05);if(p)S.add(p,q,cc);p=q;}}S.win=0;
   for(const arm of[[[4.06,.13],[4.5,.28],[5.02,.38]],[[4.06,.13],[4.6,-.12],[5.02,-.19]]]){let p=null;for(const [d,z] of arm){const q=pt(d,z,.09);if(p)S.add(p,q,mul(HB,.8));p=q;}}
   {let p=null;for(let k=0;k<=10;k++){const q=pt(2.75*k/10,0,.03);if(p)S.add(p,q,mul(HB,1.3));p=q;}}};
  if(nf||nr)nose();}};
@@ -617,9 +617,9 @@ function specN700(liv){return {LN:10.7,KH:57,sub:4,NU:4,skirt:.21,waist:.41,bog:
   fr([...mir(N7CONE).reverse(),...N7CONE],mul(HB,1.2));fr([...mir(N7LIN).reverse(),...N7LIN],mul(HB,1.0));
   {const [z0,h0,a,b]=N7OVI,o=[];for(let k=0;k<64;k++){const t=k/64*Math.PI*2;o.push([z0+a*Math.cos(t),h0+b*Math.sin(t)]);}fr(o,mul(HB,1.0),true);}
   /* windscreen: front-view outline placed where the cab hump reaches each (z, height); its corner panes wrap down the hump's sides */
-  poly(N7WIN.map(([z,h])=>{const d=dFor(z,h,2.2,8.5);return d===null?null:onS(d,z,.04);}),mul(HC,2.6),true);
+  S.win=1;poly(N7WIN.map(([z,h])=>{const d=dFor(z,h,2.2,8.5);return d===null?null:onS(d,z,.04);}),mul(HC,2.6),true);
   const hr=z=>{const hs=[];for(let i=0;i<N7WIN.length;i++){const [z0,h0]=N7WIN[i],[z1,h1]=N7WIN[(i+1)%N7WIN.length];if((z-z0)*(z-z1)<=0&&z0!==z1)hs.push(h0+(z-z0)/(z1-z0)*(h1-h0));}return [Math.min(...hs),Math.max(...hs)];};
-  for(const zp of[-.46,.46]){const [h0,h1]=hr(zp),o=[];for(let k=0;k<=10;k++){const h=h0+(h1-h0)*k/10,d=dFor(zp,h,2.2,8.5);o.push(d===null?null:onS(d,zp,.05));}poly(o,mul(HC,1.7));}
+  for(const zp of[-.46,.46]){const [h0,h1]=hr(zp),o=[];for(let k=0;k<=10;k++){const h=h0+(h1-h0)*k/10,d=dFor(zp,h,2.2,8.5);o.push(d===null?null:onS(d,zp,.05));}poly(o,mul(HC,1.7));}S.win=0;
   {const o=[];for(let k=0;k<=24;k++){const z=-.8+1.6*k/24,h=hr(Math.max(-.77,Math.min(.77,z)))[1]+.05,d=dFor(z,h,2.2,9);o.push(d===null?null:onS(d,z,.06));}poly(o,mul(HB,1.6));}
   poly([[-.3,2.47],[-.1,2.62],[.06,2.8]].map(([z,h])=>{const d=dFor(z,h,2.2,8);return d===null?null:onS(d,z,.07);}),mul(HB,.8));
   {let p=null;for(let k=0;k<=12;k++){const q=onS(2.2*k/12,0,.02);if(p)S.add(p,q,mul(HB,1.1));p=q;}}}};}
@@ -654,8 +654,8 @@ function specE5(liv){return {LN:15,MR:44,skirt:.2,waist:.38,bog:[5.25,22.75],cut
   /* cab canopy: its base outline (5.05-10.4 m, half-width 0.9 m from the plan) and the glazing (5.6-7.9 m, half-width 0.58 m) */
   const loop=(d0,d1,hw,peak,col,g)=>{for(const sd of[-1,1]){let p=null;for(let k=0;k<=32;k++){const u=k/32,f=u<peak?Math.sin(Math.PI/2*u/peak):Math.cos(Math.PI/2*(u-peak)/(1-peak)),q=pt(d0+(d1-d0)*u,sd*hw*Math.pow(Math.max(0,f),.5),g);if(p)S.add(p,q,col);p=q;}}};
   loop(5.05,10.4,.9,.38,mul(GR,1.7),.04);
-  {const G=[[5.6,0],[5.75,.3],[6.1,.48],[6.7,.57],[7.4,.58],[7.9,.5],[7.9,0]],o=[];for(const [d,z] of G)o.push(pt(d,z,.06));for(const [d,z] of G.slice().reverse())o.push(pt(d,-z,.06));poly(o,mul(HC,2.5),true);
-   poly([[7.0,0],[7.0,.57]].map(([d,z])=>pt(d,z,.07)),mul(HC,1.4));poly([[7.0,0],[7.0,-.57]].map(([d,z])=>pt(d,z,.07)),mul(HC,1.4));}
+  S.win=1;{const G=[[5.6,0],[5.75,.3],[6.1,.48],[6.7,.57],[7.4,.58],[7.9,.5],[7.9,0]],o=[];for(const [d,z] of G)o.push(pt(d,z,.06));for(const [d,z] of G.slice().reverse())o.push(pt(d,-z,.06));poly(o,mul(HC,2.5),true);
+   poly([[7.0,0],[7.0,.57]].map(([d,z])=>pt(d,z,.07)),mul(HC,1.4));poly([[7.0,0],[7.0,-.57]].map(([d,z])=>pt(d,z,.07)),mul(HC,1.4));}S.win=0;
   {let p=null;for(let k=0;k<=16;k++){const q=pt(5.05*k/16,0,.03);if(p)S.add(p,q,mul(GR,1.5));p=q;}}
   /* front view: the nose tip and the headlight clusters either side of it */
   {const o=[];for(let k=0;k<64;k++){const t=k/64*Math.PI*2;o.push(pf(.99*Math.cos(t),1.13+.55*Math.sin(t),.03));}poly(o,WH,true);}
@@ -688,7 +688,7 @@ function specE6(){const B=specE5('e5'),kd=13/15,kw=2.945/3.35,sd=T=>T.map(([d,v]
    /* cab: canopy base and the big wraparound windscreen (4.2-7.3 m) */
    const loop=(d0,d1,hw,peak,col,g)=>{for(const s of[-1,1]){let p=null;for(let k=0;k<=32;k++){const u=k/32,f=u<peak?Math.sin(Math.PI/2*u/peak):Math.cos(Math.PI/2*(u-peak)/(1-peak)),q=pt(d0+(d1-d0)*u,s*hw*Math.pow(Math.max(0,f),.5),g);if(p)S.add(p,q,col);p=q;}}};
    loop(4.0,9.0,.82,.4,mul(RD,.9),.04);
-   {const G=[[4.3,0],[4.4,.35],[4.8,.6],[5.6,.7],[6.6,.7],[7.3,.6],[7.3,0]],o=[];for(const [d,z] of G)o.push(pt(d,z,.06));for(const [d,z] of G.slice().reverse())o.push(pt(d,-z,.06));poly(o,mul(HC,2.5),true);}
+   S.win=1;{const G=[[4.3,0],[4.4,.35],[4.8,.6],[5.6,.7],[6.6,.7],[7.3,.6],[7.3,0]],o=[];for(const [d,z] of G)o.push(pt(d,z,.06));for(const [d,z] of G.slice().reverse())o.push(pt(d,-z,.06));poly(o,mul(HC,2.5),true);}S.win=0;
    {let p=null;for(let k=0;k<=16;k++){const q=pt(4.0*k/16,0,.03);if(p)S.add(p,q,mul(RD,.8));p=q;}}
    /* the nose's lower jaw (silver below, red lip above) */
    {const o=[];for(let k=0;k<64;k++){const t=k/64*Math.PI*2;o.push(pf(.86*Math.cos(t),1.1+.5*Math.sin(t),.03));}poly(o,SV,true);}
@@ -717,7 +717,7 @@ function specE8(){const B=specE5('e5'),kd=9/15,kw=2.945/3.35,sd=T=>T.map(([d,v])
    side([[.15,1.16],[1.5,1.22],[2.9,1.33],[4,1.5],[5,1.74],[5.8,2.0],[6.6,2.32],[7.7,2.74],[8.7,3.0],[9.5,3.07]],PU);
    side([[.15,1.06],[1.5,1.1],[2.9,1.16],[4,1.3],[5,1.5],[5.8,1.75],[6.6,2.07],[7.7,2.57],[8.4,2.74]],YE);
    /* cab: wraparound windscreen 2.9-6.5 m */
-   {const G=[[3.0,0],[3.1,.4],[3.5,.68],[4.4,.8],[5.6,.8],[6.4,.66],[6.5,0]],o=[];for(const [d,z] of G)o.push(pt(d,z,.06));for(const [d,z] of G.slice().reverse())o.push(pt(d,-z,.06));poly(o,mul(HC,2.5),true);}
+   S.win=1;{const G=[[3.0,0],[3.1,.4],[3.5,.68],[4.4,.8],[5.6,.8],[6.4,.66],[6.5,0]],o=[];for(const [d,z] of G)o.push(pt(d,z,.06));for(const [d,z] of G.slice().reverse())o.push(pt(d,-z,.06));poly(o,mul(HC,2.5),true);}S.win=0;
    {let p=null;for(let k=0;k<=12;k++){const q=pt(3.0*k/12,0,.03);if(p)S.add(p,q,mul(PU,.8));p=q;}}
    /* front: the yellow band across the top of the silver jaw */
    {const o=[];for(let k=0;k<64;k++){const t=k/64*Math.PI*2;o.push(pf(.86*Math.cos(t),1.08+.42*Math.sin(t),.03));}poly(o,SV,true);}
@@ -767,7 +767,7 @@ const SPECE7={LN:9.2,KH:29,sub:4,skirt:.2,waist:.38,bog:[4.77,22.27],cut:[1.95,.
   side([[1.45,1.46],[2.7,1.84],[2.7,1.92],[1.5,1.56],[1.45,1.46]],mul(HC,2.3));
   /* windscreen: the front-view outline placed where the nose top reaches each (z, height) */
   {const o=[];for(const [z,h] of E7WIN)o.push([z,h]);for(const [z,h] of E7WIN.slice().reverse())o.push([-z,h]);
-   poly(dens(o.map(([z,h])=>[z,h])).map(([z,h])=>{const d=dFor(z,h,1.5,8.5);return d===null?null:onS(d,z,.05);}),mul(HC,2.5),true);}
+   S.win=1;poly(dens(o.map(([z,h])=>[z,h])).map(([z,h])=>{const d=dFor(z,h,1.5,8.5);return d===null?null:onS(d,z,.05);}),mul(HC,2.5),true);}S.win=0;
 }};
 const ME7=buildModel(SPECE7);
 /* 700 series Rail Star (JR West 7000 series, 8-car Sanyo Kodama). Side profile and livery fitted to an elevation of the end car
@@ -803,8 +803,8 @@ const SPEC700={LN:9.0,MR:44,skirt:.2,waist:.36,bog:[6.1,23.6],cut:[1.85,.24],
   side([[.18,.69],[.49,.71],[.8,.76],[1.11,.78],[1.43,.8],[1.74,.82],[2.05,.85],[3,.87],[3.9,.89]],mul(HB,.8));
   /* windscreen: the front view's wide, round-cornered pane placed where the cowl reaches each (z, height) */
   {const W=[[0,3.14],[.6,3.13],[.8,3.09],[.88,2.98],[.88,2.74],[.8,2.65],[0,2.62]],o=[];for(const q of W)o.push(q);for(const [z,h] of W.slice().reverse())o.push([-z,h]);
-   poly(dens(o).map(([z,h])=>{const d=dFor(z,h,1,8.5);return d===null?null:onS(d,z,.06);}),mul(HC,2.5),true);
-   for(const zp of[-.62,.62]){const o2=[];for(let h=2.63;h<=3.13;h+=.05){const d=dFor(zp,h,1,8.5);o2.push(d===null?null:onS(d,zp,.07));}poly(o2,mul(HC,1.5));}}
+   S.win=1;poly(dens(o).map(([z,h])=>{const d=dFor(z,h,1,8.5);return d===null?null:onS(d,z,.06);}),mul(HC,2.5),true);
+   for(const zp of[-.62,.62]){const o2=[];for(let h=2.63;h<=3.13;h+=.05){const d=dFor(zp,h,1,8.5);o2.push(d===null?null:onS(d,zp,.07));}poly(o2,mul(HC,1.5));}}S.win=0;
   /* the jaw: the grey bill's outline seen from the front */
   {const o=[];for(let k=0;k<64;k++){const t=k/64*Math.PI*2;o.push(pf(.95*Math.cos(t),.95+.35*Math.sin(t),.03));}poly(o,mul(HB,.8),true);}
   /* headlights: in the cowl just below the windscreen */
