@@ -933,7 +933,7 @@ const TT=window.SANYO_TT&&Array.isArray(window.SANYO_TT.trains)&&window.SANYO_TT
 const VMAX=300/3.6,RA=1/(2*ACC)+1/(2*DEC);
 /* cruise speed that covers d metres in the scheduled T seconds (accelerate, cruise, brake); capped at line speed */
 function fitRun(d,T,vm=VMAX){const D=T*T-4*RA*d;if(!(T>0)||D<=0)return segRun(d,vm);const v=Math.min(vm,(T-Math.sqrt(D))/(2*RA));return v>=vm-1e-6?segRun(d,vm):{v,T:d/v+RA*v};}
-const DEST_EN={'東京':'Tokyo','品川':'Shinagawa','新横浜':'Shin-Yokohama','名古屋':'Nagoya','京都':'Kyoto','熊本':'Kumamoto','鹿児島中央':'Kagoshima-Chuo','新鳥栖':'Shin-Tosu','久留米':'Kurume','筑後船小屋':'Chikugo-Funagoya','新大牟田':'Shin-Omuta','新玉名':'Shin-Tamana','新八代':'Shin-Yatsushiro','博多南':'Hakata-Minami'};
+const DEST_EN={'長崎':'Nagasaki','武雄温泉':'Takeo-Onsen','新大村':'Shin-Omura','諫早':'Isahaya','嬉野温泉':'Ureshino-Onsen','東京':'Tokyo','品川':'Shinagawa','新横浜':'Shin-Yokohama','名古屋':'Nagoya','京都':'Kyoto','熊本':'Kumamoto','鹿児島中央':'Kagoshima-Chuo','新鳥栖':'Shin-Tosu','久留米':'Kurume','筑後船小屋':'Chikugo-Funagoya','新大牟田':'Shin-Omuta','新玉名':'Shin-Tamana','新八代':'Shin-Yatsushiro','博多南':'Hakata-Minami'};
 /* JR East's pages don't name the rolling stock; these are what each service runs today. JR Hokkaido's four H5 sets run a fixed
    set of Hayabusa (March 2026 timetable, from shinkansenkenkyu.com's formation pages); the Hayate shuttles can be either. */
 const H5_HAYABUSA=new Set([95,1,7,13,19,23,25,27,31,39,43,10,14,18,22,28,32,34,40,44,48,96]);
