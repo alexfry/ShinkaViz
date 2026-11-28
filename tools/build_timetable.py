@@ -161,6 +161,7 @@ def main():
     ap.add_argument('--dump', default=None)
     ap.add_argument('--min', type=int, default=150, help='refuse to write fewer trains than this')
     ap.add_argument('--no-east', action='store_true', help="skip JR East's site")
+    ap.add_argument('--no-kyushu', action='store_true', help="skip JR Kyushu's site (Nishi-Kyushu Kamome)")
     ap.add_argument('--workers', type=int, default=6, help='pages fetched at once')
     ap.add_argument('--delay', type=float, default=0.7)
     ap.add_argument('--show', type=int, default=0, help='print the text of the first N train pages (for checking the parser)')
@@ -218,13 +219,24 @@ def main():
         except Exception as e:
             import traceback; traceback.print_exc()
             print('JR East failed; writing JR West trains only', flush=True)
+    if not a.no_kyushu:
+        try:
+            import build_jrkyushu
+            have = {(t['type'], t['num']) for t in trains}
+            k = [t for t in build_jrkyushu.collect(a.date, a.workers, a.show) if ('kamome', t['num']) not in have]
+            for t in k: t['dir'] = 1 if t['num'] % 2 else -1
+            trains += k
+            print(f'JR Kyushu added {len(k)} trains', flush=True)
+        except Exception:
+            import traceback; traceback.print_exc()
+            print('JR Kyushu failed; carrying on without the Kamome', flush=True)
     trains.sort(key=lambda t: (t['stops'][0][2] or t['stops'][0][1] or 0))
     print(f'{len(trains)} trains, {bad} unreadable')
     if len(trains) < a.min:
         sys.exit(f'only {len(trains)} trains read (minimum {a.min}); not writing {a.out}')
     d = a.date
     doc = {'date': f'{d[:4]}-{d[4:6]}-{d[6:]}', 'generated': datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%MZ'),
-           'source': 'JR West (timetable.jr-odekake.net) and JR East (timetables.jreast.co.jp) timetables', 'trains': trains}
+           'source': 'JR West (timetable.jr-odekake.net), JR East (timetables.jreast.co.jp) and JR Kyushu (jrkyushu-timetable.jp) timetables', 'trains': trains}
     with open(a.out, 'w') as f:
         f.write('/* Sanyo Shinkansen timetable for one day, built by tools/build_timetable.py. stops: [station, arrival s, departure s] (seconds after midnight JST; after-midnight times run past 86400). */\n')
         f.write('window.SANYO_TT=' + json.dumps(doc, ensure_ascii=False, separators=(',', ':')) + ';\n')
