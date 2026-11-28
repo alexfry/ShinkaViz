@@ -1,22 +1,17 @@
 #!/usr/bin/env python3
-"""Probe (log only): find JR West line-timetable pages and where the Nishi-Kyushu Kamome appears."""
+"""Probe (log only): Kamome train pages on JR West's site, around a known id."""
 import re, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_timetable import fetch, text_lines
+from concurrent.futures import ThreadPoolExecutor
 B = 'https://timetable.jr-odekake.net'
-for u in [B + '/', B + '/line-timetable/', B + '/train-timetable/223831']:
+def one(i):
     try:
-        p = fetch(u)
-    except Exception as e:
-        print('!!', u, e); continue
-    L = sorted(set(re.findall(r'href="([^"]*(?:line|station)-timetable[^"]*)"', p)))
-    print('==', u, len(L)); [print('  ', l) for l in L[:120]]
-    if 'train-timetable' in u:
-        print('\n'.join(text_lines(p))[:1500])
-for lid in [1797,1798,2234,2827,2831,2834,2835,2836,2837,2838,2839]:
-    try:
-        p = fetch(f'{B}/line-timetable/{lid}?date=20261130', tries=1)
-    except Exception as e:
-        continue
-    L = text_lines(p); k = next((i for i, l in enumerate(L) if '新幹線' in l and ('上り' in l or '下り' in l or '~' in l)), None)
-    print(lid, '|', ' / '.join(L[k:k+3]) if k is not None else ' / '.join(L[:12]))
+        p = fetch(f'{B}/train-timetable/{i}?date=20261130', tries=1)
+    except Exception:
+        return i, None
+    t = '\n'.join(text_lines(p)); m = re.findall(r'(新幹線|特急|普通|快速)\s*([^\n]{0,20}?\d+号)?\s*([^\n]{0,12}行)', t)
+    return i, [' '.join(x) for x in m[:2]]
+with ThreadPoolExecutor(8) as ex:
+    for i, r in ex.map(one, list(range(223700, 224000, 3))):
+        if r: print(i, r)
