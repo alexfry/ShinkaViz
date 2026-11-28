@@ -47,27 +47,28 @@ def shinkansen_links(url, page):
 
 
 def parse(page):
-    """The train page's first (Shinkansen) column: name, number, formation and its timed stops."""
-    rows = re.findall(r'<tr[^>]*>(.*?)</tr>', page, re.S)
-    info, stops = {}, []
+    """The train page's Shinkansen column: name, number, formation and its timed stops. Info rows have a cell per train;
+    time rows two (time, platform). Through trains list the Kamome first going up and second going down."""
+    rows = [[clean(x) for x in re.findall(r'<td[^>]*>(.*?)</td>', r, re.S)] for r in re.findall(r'<tr[^>]*>(.*?)</tr>', page, re.S)]
+    info = {r[0]: r[1:] for r in rows if len(r) >= 2 and r[0] in ('列車種', '列車名', '列車番号', '列車設備')}
+    k = next((i for i, v in enumerate(info.get('列車種', [])) if '新幹線' in v), None)
+    if k is None: return None
+    col = lambda key: (info.get(key) or [''] * (k + 1))[k] if len(info.get(key, [])) > k else ''
+    m = re.search(r'かもめ\s*(\d+)\s*号', col('列車名'))
+    if not m: return None
+    stops = []
     for r in rows:
-        tds = [clean(x) for x in re.findall(r'<td[^>]*>(.*?)</td>', r, re.S)]
-        if len(tds) < 2: continue
-        if tds[0] in ('列車種', '列車名', '列車番号', '列車設備', '運転日'):
-            info[tds[0]] = tds[1]; continue
-        st = tds[0].replace(' ', '')
-        if st not in LINE: continue
-        ts = re.findall(r'(\d{1,2}):(\d{2})\s*(着|発)', tds[1])
+        st = r[0].replace(' ', '') if r else ''
+        if st not in LINE or len(r) < 2 + 2 * k: continue
+        ts = re.findall(r'(\d{1,2}):(\d{2})\s*(着|発)', r[1 + 2 * k])
         if not ts: continue                                 # blank, or レ / || (passes, or not on this train)
         arr = dep = None
-        for h, m, lab in ts:
-            if lab == '着': arr = secs(h, m)
-            else: dep = secs(h, m)
+        for h, mm, lab in ts:
+            if lab == '着': arr = secs(h, mm)
+            else: dep = secs(h, mm)
         stops.append([st, arr, dep])
-    if '新幹線' not in info.get('列車種', ''): return None
-    m = re.search(r'かもめ\s*(\d+)\s*号', info.get('列車名', ''))
-    if not m or len(stops) < 2: return None
-    eq = info.get('列車設備', '')
+    if len(stops) < 2: return None
+    eq = col('列車設備')
     s = re.search(r'(N700S|N700)\s*系', eq); c = re.search(r'(\d{1,2})\s*両', eq)
     stops[0][1] = None                                       # origin: departure only; terminus: arrival only
     stops[-1] = [stops[-1][0], stops[-1][1] if stops[-1][1] is not None else stops[-1][2], None]
@@ -86,8 +87,7 @@ def collect(date_s, workers=6, show=0):
     out, seen = [], set()
     for u, page in fetch_many(links, workers):
         t = page and parse(page)
-        if not t:
-            print(f'  JR Kyushu: could not read {u}', file=sys.stderr); continue
+        if not t: continue                                  # conventional trains share the station pages
         if t['num'] in seen: continue
         seen.add(t['num']); out.append(t)
         if show and len(out) <= show: print('  ', t, flush=True)
