@@ -28,6 +28,23 @@ body{font:14px/1.35 "Chakra Petch","Noto Sans JP",system-ui,sans-serif}
 .lb{position:absolute;left:0;top:0;color:#cfeaff;white-space:nowrap;text-align:center;line-height:1.15;text-shadow:0 0 6px rgba(70,170,255,.9)}.lb b{display:block;font-size:14px;font-weight:600}.lb.hub b{font-size:16px}.tm{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;white-space:nowrap;font-size:12px;line-height:1.2;color:#dff1ff;background:rgba(0,10,20,.6);border:1px solid rgba(120,190,255,.35);border-radius:4px;padding:2px 6px;text-shadow:0 0 4px #000}.tm i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:middle}.tm span{opacity:.7}.lb.tok b{font-size:24px;color:#fff;text-shadow:0 0 10px rgba(255,230,170,.95),0 0 22px rgba(255,200,120,.6)}.lb.tok span{font-size:13px;opacity:.95}.lb span{display:block;font-size:11px;opacity:.75}
 #hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none;flex-wrap:wrap}
 .card{background:rgba(0,8,16,.55);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+#clockRow{display:flex;align-items:center;gap:10px}
+#face{width:62px;height:62px;flex:none;filter:drop-shadow(0 0 4px rgba(92,200,255,.55))}
+#face .fr{fill:rgba(0,14,26,.7);stroke:rgba(120,200,255,.55);stroke-width:2}#face .fi{fill:none;stroke:rgba(120,200,255,.25);stroke-width:1}
+#face .tk{stroke:#9fdcff;stroke-width:1;opacity:.6}#face .tk.h{stroke:#dff4ff;stroke-width:2.6;opacity:1}
+#face text{fill:#dff4ff;font:600 11.5px system-ui,sans-serif;text-anchor:middle;dominant-baseline:central}#face text.s{fill:#7cc8ff;font-size:6.5px;font-weight:500}
+#face .jr{fill:#5cc8ff;font-size:7.5px;font-weight:800;letter-spacing:.5px}
+#face .hh,#face .mh{stroke:#f2fbff;stroke-linecap:round;filter:drop-shadow(0 0 2px #5cc8ff)}#face .hh{stroke-width:4}#face .mh{stroke-width:2.6}
+#face .sh{stroke:#ff8a3c;stroke-width:1.2;stroke-linecap:round;filter:drop-shadow(0 0 2px #ff8a3c)}#face .hub{fill:#f2fbff}
+#scrub{display:flex;align-items:center;gap:6px;margin-top:7px;pointer-events:auto}
+#scrubBar{position:relative;flex:1;min-width:150px;height:26px}
+#scrubCv{position:absolute;inset:0;width:100%;height:100%;border-radius:4px;background:rgba(0,14,26,.6);border:1px solid rgba(120,190,255,.25)}
+#scrubIn{position:absolute;inset:0;width:100%;height:100%;margin:0;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer}
+#scrubIn::-webkit-slider-runnable-track{background:transparent;height:100%}#scrubIn::-moz-range-track{background:transparent}
+#scrubIn::-webkit-slider-thumb{-webkit-appearance:none;width:3px;height:26px;background:#f2fbff;box-shadow:0 0 6px #5cc8ff,0 0 2px #fff;border:0;border-radius:1px}
+#scrubIn::-moz-range-thumb{width:3px;height:26px;background:#f2fbff;box-shadow:0 0 6px #5cc8ff;border:0;border-radius:1px}
+#nowBtn{min-height:26px;padding:0 8px;border:1px solid var(--line);border-radius:4px;background:rgba(0,10,20,.65);color:var(--ink);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+#nowBtn.live{background:rgba(92,200,255,.24);color:#fff;box-shadow:0 0 8px rgba(92,200,255,.4)}
 #clock{font-size:26px;font-weight:600;line-height:1;color:#eaf6ff;text-shadow:0 0 10px rgba(92,200,255,.7);font-variant-numeric:tabular-nums}
 .k{color:var(--dim)}
 .v{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -57,18 +74,20 @@ input[type=range]{width:110px;accent-color:var(--acc)}
 /* camera and time: segmented buttons on wide screens; an icon that opens a menu on phones */
 .grp{position:relative;display:flex}.grp .ico{display:none;appearance:none;align-items:center;justify-content:center;gap:6px;min-height:42px;min-width:46px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:rgba(0,10,20,.65);color:var(--ink);font:inherit;cursor:pointer}.grp .ico svg{width:20px;height:20px;flex:none}.grp.open .ico{background:rgba(92,200,255,.24);color:#fff}
 .tbtn{appearance:none;display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:rgba(0,10,20,.65);color:var(--ink);font:inherit;cursor:pointer}.tbtn svg{width:20px;height:20px;flex:none}.tbtn[aria-pressed=true]{background:rgba(92,200,255,.24);color:#fff;text-shadow:0 0 8px rgba(92,200,255,.9)}.tbtn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-#hud,#ui{transition:opacity .9s ease}body.calm #hud,body.calm #ui{opacity:0;pointer-events:none}body.calm #c{cursor:none}
+#hud,#ui{transition:opacity .9s ease}body.calm #hud,body.calm #ui,body.calm #scrub{opacity:0;pointer-events:none}body.calm #c{cursor:none}
 #msg{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim);font-size:15px;pointer-events:none;padding:20px;text-align:center}
 @media(max-width:600px){.grp .ico{display:inline-flex}.grp>.seg{display:none;position:absolute;left:0;bottom:calc(100% + 6px);flex-direction:column;z-index:3;background:rgba(0,8,16,.92);min-width:150px}.grp.open>.seg{display:flex}.grp>.seg button{border-right:0;border-bottom:1px solid var(--line);text-align:left}.grp>.seg button:last-child{border-bottom:0}
  #camGrp{order:1}#timeGrp{order:2}#layers{order:3}#fsBtn{order:3}#trainWrap,#obUi,#platUi{order:4}#note{order:5}#trainWrap{flex-basis:100%}#trainSel{max-width:100%;width:100%}
- #clock{font-size:20px}#hero{font-size:12px}#hero h1{font-size:13px}input[type=range]{width:72px}.seg button{padding:0 9px}label.sl{padding:0 8px;font-size:13px}}
+ #clock{font-size:20px}#face{width:46px;height:46px}#scrubBar{min-width:120px}#hero{font-size:12px}#hero h1{font-size:13px}input[type=range]{width:72px}.seg button{padding:0 9px}label.sl{padding:0 8px;font-size:13px}}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="Vector-style 3D view of the Sanyo Shinkansen with a 500 series train"></canvas>
 <div id="labels"></div>
 <div id="hud">
-  <div class="card"><div id="clock">--:--:--</div><div class="k" id="cnt"></div><div id="shot"></div>
+  <div class="card"><div id="clockRow"><svg id="face" viewBox="-60 -60 120 120" aria-hidden="true"><rect x="-56" y="-56" width="112" height="112" rx="22" class="fr"/><rect x="-50" y="-50" width="100" height="100" rx="17" class="fi"/><g id="ticks"></g><g id="nums"></g>
+ <text y="-16" class="jr">JR</text><line id="hh" class="hh" x1="0" y1="7" x2="0" y2="-24"/><line id="mh" class="mh" x1="0" y1="9" x2="0" y2="-38"/><line id="sh" class="sh" x1="0" y1="12" x2="0" y2="-40"/><circle r="2.6" class="hub"/></svg><div><div id="clock">--:--:--</div><div class="k" id="cnt"></div><div id="shot"></div></div></div>
+    <div id="scrub"><div id="scrubBar"><canvas id="scrubCv"></canvas><input type="range" id="scrubIn" min="14400" max="100800" step="30" aria-label="Time of day"></div><button id="nowBtn" title="Jump to the present (Japan time)">今 Now</button></div>
     <div id="legend"><span><i style="background:#ffb347"></i>のぞみ Nozomi</span><span><i style="background:#fff066"></i>ひかり Hikari</span><span><i style="background:#ff6a6a"></i>みずほ Mizuho</span><span><i style="background:#ff5ce0"></i>さくら Sakura</span><span><i style="background:#5cff9a"></i>こだま Kodama</span><span><i style="background:#cfe6ff"></i>500系 500 series</span></div></div>
   <div class="card" id="board" hidden><h1>発車案内 Departures</h1><div class="k" id="boardTitle"></div><table><tbody id="boardRows"></tbody></table></div>
   <div class="card" id="hero"><h1><span id="tJa">こだま · 500系</span> <span class="k" id="tEn" style="font-weight:400">Kodama · 500 series</span></h1><div class="g">
@@ -1316,15 +1335,36 @@ function updLabels(){updMarkers();updHover();const W=window.innerWidth,H=window.
   if(!show){el.style.display='none';continue;}placed.push([x,y,hw,hh]);
   el.style.display='';el.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-125%)`;el.style.opacity=far?1:Math.max(0,1-dist/20000).toFixed(2);}}
 const pad=n=>String(n).padStart(2,'0'),fmt=t=>{t=((t%86400)+86400)%86400;return `${pad(t/3600|0)}:${pad((t/60|0)%60)}:${pad(t%60|0)}`;},hm=t=>fmt(t).slice(0,5);
+/* station clock: JR-style face (12-hour numerals with small 15, 18, 21 for the 24-hour clock), drawn in light */
+{const tk=$('#ticks'),nm=$('#nums'),NS='http://www.w3.org/2000/svg';for(let i=0;i<60;i++){const a=i*Math.PI/30,h=i%5===0,r0=h?40:43,l=document.createElementNS(NS,'line');
+  l.setAttribute('x1',(Math.sin(a)*r0).toFixed(2));l.setAttribute('y1',(-Math.cos(a)*r0).toFixed(2));l.setAttribute('x2',(Math.sin(a)*46).toFixed(2));l.setAttribute('y2',(-Math.cos(a)*46).toFixed(2));l.setAttribute('class','tk'+(h?' h':''));tk.appendChild(l);}
+ for(let n=1;n<=12;n++){const a=n*Math.PI/6,t=document.createElementNS(NS,'text');t.setAttribute('x',(Math.sin(a)*32.5).toFixed(2));t.setAttribute('y',(-Math.cos(a)*32.5).toFixed(2));t.textContent=n;nm.appendChild(t);}
+ for(const [n,hr] of[[15,3],[18,6],[21,9]]){const a=hr*Math.PI/6,t=document.createElementNS(NS,'text');t.setAttribute('x',(Math.sin(a)*22).toFixed(2));t.setAttribute('y',(-Math.cos(a)*22).toFixed(2));t.setAttribute('class','s');t.textContent=n;nm.appendChild(t);}}
+function setFace(t){const s=((t%86400)+86400)%86400,h=s/3600,m=(s%3600)/60,sc=s%60;
+ $('#hh').setAttribute('transform',`rotate(${(h%12)*30})`);$('#mh').setAttribute('transform',`rotate(${m*6})`);$('#sh').setAttribute('transform',`rotate(${sc*6})`);}
+/* day scrubber: 04:00 to 04:00, the bars show how many trains run in each 10 minutes; drag to jump, Now returns to the present */
+const SCR={bins:null,max:1};
+{const B=new Float32Array(144);for(const tr of trains){const a=tr.ev[0].arr,b=tr.ev[tr.ev.length-1].arr;for(let k=Math.max(0,Math.floor((a-14400)/600));k<=Math.min(143,Math.floor((b-14400)/600));k++)B[k]++;}SCR.bins=B;SCR.max=Math.max(1,...B);}
+function drawScrub(){const cv=$('#scrubCv'),r=cv.getBoundingClientRect(),W=Math.max(10,Math.round(r.width*DPR)),H=Math.max(10,Math.round(r.height*DPR));if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
+ const g=cv.getContext('2d');g.clearRect(0,0,W,H);const bw=W/144;
+ for(let k=0;k<144;k++){const v=SCR.bins[k]/SCR.max;if(v<=0)continue;const h=Math.max(1,v*(H-4));g.fillStyle=`rgba(92,200,255,${.25+.55*v})`;g.fillRect(k*bw,H-2-h,Math.max(1,bw-.5),h);}
+ g.fillStyle='rgba(160,210,255,.45)';for(let hr=6;hr<=27;hr+=3){const x=(hr*3600-14400)/86400*W;g.fillRect(x,0,1,H*.25);}
+ let now=jstNow();const xn=(now-14400)/86400*W;g.fillStyle='#ff8a3c';g.shadowColor='#ff8a3c';g.shadowBlur=6;g.fillRect(xn-1,0,2,H);g.shadowBlur=0;}
+let scrubDrag=false;
+$('#scrubIn').addEventListener('input',e=>{scrubDrag=true;simT=+e.target.value;clearP=true;});
+$('#scrubIn').addEventListener('change',()=>{scrubDrag=false;});
+$('#nowBtn').addEventListener('click',()=>{simT=jstNow();speed=1;clearP=true;$('#timeGrp .cur').textContent='1×';for(const x of document.querySelectorAll('#speeds button'))x.classList.toggle('on',x.dataset.s==='1');});
+function updClock(){setFace(simT);if(!scrubDrag)$('#scrubIn').value=String(Math.min(100800,Math.max(14400,simT)));$('#nowBtn').classList.toggle('live',Math.abs(simT-jstNow())<90&&speed===1);}
+setInterval(drawScrub,15000);addEventListener('resize',drawScrub);
 const E={clock:$('#clock'),cnt:$('#cnt'),spd:$('#spd'),stat:$('#stat'),next:$('#next'),km:$('#km')};let hudT=0,active=0;
-function updHud(){const h=fs,ev=FT.ev,n=tName(FT),md=tStock(FT);$('#tJa').textContent=`${n[0]} · ${md[0]}`;$('#tEn').textContent=`${n[1]} · ${md[1]}`;E.clock.textContent=fmt(simT);E.cnt.textContent=`${active} trains running`+(LIVE?` · tiles ${LTM.ready}/${LTM.want}`:'');E.spd.textContent=`${Math.round(h.v*3.6)} km/h`;
+function updHud(){const h=fs,ev=FT.ev,n=tName(FT),md=tStock(FT);$('#tJa').textContent=`${n[0]} · ${md[0]}`;$('#tEn').textContent=`${n[1]} · ${md[1]}`;E.clock.textContent=fmt(simT);updClock();E.cnt.textContent=`${active} trains running`+(LIVE?` · tiles ${LTM.ready}/${LTM.want}`:'');E.spd.textContent=`${Math.round(h.v*3.6)} km/h`;
  if(h.stop>=0){const e=ev[h.i];E.stat.textContent=simT<e.dep?`${nm(h.stop)}, leaves ${hm(e.dep)}`:`At ${nm(h.stop)}`;}else E.stat.textContent=tunT(FT,h.s)>.5?'トンネル In tunnel':'走行中 Running';
  const ne=ev[h.i+1];E.next.textContent=ne?`${nm(ne.k)} ${hm(ne.arr)}`:'終点 Terminus';{const r=rS(FT,h.s),L=LINES[r.li];E.km.textContent=`${L.ja} ${((r.S-L.st[0].S)/1000).toFixed(1)} km from ${stations[L.st[0].k].name}`;}}
 
 /* ---------- frame loop ---------- */
 /* the clock: real time in Japan when the real timetable is loaded (jumping to the next train if none is running), else the sample day */
 let simT=TT?(trains.some(tr=>runningAt(tr,jstNow()))?jstNow():hero.ev[0].arr+5):hero.ev[3].dep+100,last=performance.now();
-if(TT)setFocus(pickFocus(simT));
+if(TT)setFocus(pickFocus(simT));setTimeout(drawScrub,200);
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;simT+=dt*speed;U.uTime.value=now/1000;
  if(TT){if(simT>DAY1+120){simT=DAY0;clearP=true;}}else{const he=hero.ev;if(simT>he[he.length-1].arr+90){simT=he[0].dep-20;clearP=true;}}
  nv=0;np=0;ni=0;active=0;const so={s:0,v:0,stop:-1,i:0};ORG.copy(cam.position);detailOK=ovf<.5;resetDetailed();
