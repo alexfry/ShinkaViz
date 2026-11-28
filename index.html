@@ -1087,7 +1087,9 @@ const Q=[0,0,0],Q2=[0,0,0];
 const heroHead=()=>fs.s+FT.dir*FT.len/2;
 function beside(s,extra,dy,out){const l=latFor(FT,s);atT(FT,s,l+extra*cine.side,out);out[1]+=dy;return out;}
 function onTrain(s,dy,out){atT(FT,s,latFor(FT,s),out);out[1]+=dy;return out;}
-function findPortal(){const h=heroHead();for(let j=12;j<=40;j++){const u=h+j*DS;if(u>FT.R.U)break;if(tunT(FT,u)>.5&&tunT(FT,u-DS)<.5)return u;}return null;}
+/* the next tunnel mouth close enough for the nose to reach it within a few seconds (PORTAL_LEAD adds time, e.g. a Tour flight) */
+let PORTAL_LEAD=0;
+function findPortal(){const h=heroHead(),mx=Math.max(250,60+fs.v*(4+PORTAL_LEAD));for(let j=2;j*DS<=mx;j++){const u=h+FT.dir*j*DS;if(u>FT.R.U)break;if(tunT(FT,u)>.5&&tunT(FT,u-DS)<.5)return u;}return null;}
 /* camera moves for otherwise-static shots: [along the direction of travel, towards the track (-) / away (+), up] in m/s, eased in */
 const Q3=[0,0,0];
 function moved(t){const o=trkT(FT,cine.sb),mv=cine.mv,te=t*t/(t+1.5),fx=o.tx*FT.dir,fz=o.tz*FT.dir,sg=FT.dir*cine.side,ox=o.tz*sg,oz=-o.tx*sg;
@@ -1171,7 +1173,7 @@ function tourEvent(tr,st){const v=st.v*3.6,ne=tr.ev[st.i+1],sp=Math.max(speed,1)
  if(st.stop>=0||v<60)return null;                       /* standing or crawling trains are not highlights */
  if(ne&&tr.stopSet.has(ne.k)){const eta=(ne.arr-simT)/sp;if(eta>8&&eta<50)return {sc:3,shot:'arrive',eta,why:['到着','Arriving',stations[ne.k]]};}
  atT(tr,st.s,0,Q);for(const ja of LANDMARK_JA){const k=KJ.get(ja);if(k===undefined)continue;const p=stations[k];if(Math.hypot(p.x-Q[0],p.z-Q[2])<6000&&st.stop<0)return {sc:LANDMARK_EN[ja]?2.2:1.4,shot:'heli',why:['名所','Passing',LANDMARK_EN[ja]?{name:LANDMARK_EN[ja],ja}:p]};}
- const h=st.s+tr.dir*tr.len/2;for(let j=8;j<=30;j++){const u=h+j*DS;if(u>tr.R.U)break;if(tunT(tr,u)>.5&&tunT(tr,u-DS)<.5)return {sc:1.6,shot:'portal',why:['トンネル','Tunnel ahead',null]};}
+ const h=st.s+tr.dir*tr.len/2;for(let j=2;j<=60;j++){const u=h+tr.dir*j*DS;if(u>tr.R.U||u<0)break;if(tunT(tr,u)>.5&&tunT(tr,u-tr.dir*DS)<.5)return {sc:1.6,shot:'portal',ahead:j*DS,v:st.v,why:['トンネル','Tunnel ahead',null]};}
  if(v>255)return {sc:1.2+(v-255)/60,shot:['flyby','catch','leave'][Math.random()*3|0],why:['高速','Flat out',null]};
  return null;}
 /* camera flights between trains: a smooth zoom-and-pan (van Wijk and Nuij's optimal path) between two orbits
@@ -1192,13 +1194,13 @@ const flyDur=S=>Math.min(18,Math.max(6,4.5+Math.abs(S)*1.5))*1000;
 const hopDur=d=>Math.min(18,Math.max(6,6+d/20000))*1000;
 function tourPick(){const here=[FP0.cx,FP0.cz],c=[];
  for(const tr of trains){if(tr===FT||!runningAt(tr,simT)||TOUR.recent.includes(tr))continue;const st=stateAt(tr,simT,{});if(!st)continue;const ev=tourEvent(tr,st);if(!ev)continue;
-  atT(tr,st.s,0,Q);const d=Math.hypot(Q[0]-here[0],Q[2]-here[1]);if(ev.eta!==undefined&&ev.eta<hopDur(d)/1000+6)continue;c.push([ev.sc*Math.exp(-d/120000)*(.6+Math.random()*.8),tr,ev,d]);}
+  atT(tr,st.s,0,Q);const d=Math.hypot(Q[0]-here[0],Q[2]-here[1]);if(ev.eta!==undefined&&ev.eta<hopDur(d)/1000+6)continue;if(ev.ahead!==undefined){const tt=ev.ahead/Math.max(ev.v,1)-hopDur(d)/1000;if(tt<1||tt>6)continue;}c.push([ev.sc*Math.exp(-d/120000)*(.6+Math.random()*.8),tr,ev,d]);}
  c.sort((a,b)=>b[0]-a[0]);return c[0]||null;}
 function tourHop(now){const pk=tourPick();if(!pk){TOUR.n=0;nextShot(now);return;}
  const [,tr,ev,d]=pk,t0=T.clone();let p0=cam.position.clone(),f0=cam.fov;
  if(f0<30){const k=Math.tan(f0*Math.PI/360)/Math.tan(20*Math.PI/180);p0=t0.clone().add(p0.clone().sub(t0).multiplyScalar(k));f0=40;}   /* swap a telephoto for the same framing at 40° */TOUR.recent.push(FT);if(TOUR.recent.length>6)TOUR.recent.shift();
  setFocus(tr);mode='cine';TOUR.n=0;
- if(ev.shot==='arrive'&&SHOTS.arrive.ok())startShot('arrive',now);else if(SHOTS[ev.shot]&&SHOTS[ev.shot].ok())startShot(ev.shot,now);else startShot(['track','catch','heli'].find(k=>SHOTS[k].ok())||'heli',now);
+ PORTAL_LEAD=ev.shot==='portal'?hopDur(d)/1000+2:0;if(ev.shot==='arrive'&&SHOTS.arrive.ok())startShot('arrive',now);else if(SHOTS[ev.shot]&&SHOTS[ev.shot].ok())startShot(ev.shot,now);else startShot(['track','catch','heli'].find(k=>SHOTS[k].ok())||'heli',now);PORTAL_LEAD=0;
  const w=ev.why,nm=tName(tr);TOUR.why=`${w[0]} ${w[1]}${w[2]?' · '+w[2].name:''} — ${nm[1]}`;
  TOUR.hops++;const big=TOUR.hops>=3&&Math.random()<.4;if(big)TOUR.hops=0;
  const A=orbOf(p0,t0,f0);cine.t0=now;SHOTS[cine.shot].upd(0);const B0=orbOf(cam.position,T,cam.fov);
