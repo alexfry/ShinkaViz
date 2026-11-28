@@ -415,7 +415,7 @@ function tileFade(dt){if(!LIVE)return;const k=dt/.9;for(const e of LTM.tiles.val
   f=tg>f?Math.min(1,f+k):Math.max(0,f-k);e.f=f;for(const m of e.mats)m.uniforms.uMul.value=f*f*(3-2*f);
   for(const q in e.objs){const on=q==='terrain'?LTM.on.terrain:q==='bocc'?LTM.on.building:LTM.on[q]!==false;e.objs[q].visible=on&&(q==='bocc'?f>.5:f>0);}e.dirty=false;}}
 function liveUpdate(now){if(!LIVE||now-LTM.last<250)return;LTM.last=now;
- const c=cam.position,g=heightAt(c.x,c.z),h=Math.max(c.y-(g===null?0:g),1),maxD=Math.min(Math.max(80000,h*2.2),2e6),want=[];
+ const c=cam.position,g=heightAt(c.x,c.z),h=Math.max(c.y-(g===null?0:g),1),maxD=Math.min(Math.max(80000,h*2.2),Math.max(2e6,h*1.8)),want=[];   /* far enough to reach the ground from any overview height (a tall phone's overview is 2.5 Mm up) */
  /* during tour flights ask for coarser tiles (fine ones would only pop in and out as the camera sweeps past) */
  const fl=TOUR.on&&TOUR.fly?3:0;pickTiles(Math.min(13,LIVE.vmax)-fl,1.0,maxD,want,'v');pickTiles(11-Math.min(2,fl),.9,maxD,want,'t');if(!fl&&LTM.on.building&&h<2500&&LIVE.vmax>=14)pickBuildings(want);want.sort((a,b)=>a.d-b.d);
  /* the whole country at zoom 5, loaded once and kept, so the overview always has its map */
@@ -1097,7 +1097,7 @@ function moved(t){const o=trkT(FT,cine.sb),mv=cine.mv,te=t*t/(t+1.5),fx=o.tx*FT.
 const REL={head:()=>12,tail:()=>FT.len-12};
 function aimRel(rel,dy){const now=performance.now(),dt=Math.min(.1,(now-(cine.lt||now))/1000);cine.lt=now;rel=Math.min(FT.len-8,Math.max(8,rel));
  /* a critically damped spring: switching ends starts gently, speeds up, and settles, instead of lurching off at full rate */
- if(cine.ar===null){cine.ar=rel;cine.arv=0;}else{const w=1.25,a=w*w*(rel-cine.ar)-2*w*(cine.arv||0);cine.arv=(cine.arv||0)+a*dt;cine.ar+=cine.arv*dt;}onTrain(heroHead()-FT.dir*cine.ar,dy,Q2);T.fromArray(Q2);return Q2;}
+ if(cine.ar===null){cine.ar=rel;cine.arv=0;}else{const w=1.0,a=w*w*(rel-cine.ar)-2*w*(cine.arv||0);cine.arv=(cine.arv||0)+a*dt;cine.ar+=cine.arv*dt;}onTrain(heroHead()-FT.dir*cine.ar,dy,Q2);T.fromArray(Q2);return Q2;}
 /* head while it is coming towards (or just past) a camera at track position cs, then the tail as it goes by and away */
 const autoEnd=cs=>FT.dir*(cs-heroHead())>-25?REL.head():REL.tail();
 const tele=d=>Math.min(50,Math.max(4,2*Math.atan(24/d)*180/Math.PI));
@@ -1106,7 +1106,7 @@ const SHOTS={
   start(){let s=heroHead()+FT.dir*(40+fs.v*(1.2+Math.random()*.8));   /* the nose arrives within 1-2 s */for(let k=0;k<12&&tunT(FT,s)>.5;k++)s+=FT.dir*300;cine.s=Math.min(Math.max(s,-300),FT.R.U+300);const mv=[[7+Math.random()*4,0,.3],[1.5,0,1.8+Math.random()*.8],[2,0,-1.6],[2.5,-2.2,.15]][Math.random()*4|0];cine.mv=mv;cine.sb=cine.s;beside(cine.s,(mv[1]<0?18:12)+Math.random()*10,mv[2]<0?9+Math.random()*4:1.5+Math.random()*3,cine.p);},
   upd(t){cam.position.fromArray(moved(t));aimRel(autoEnd(cine.s),1.8);cam.fov=Math.min(55,Math.max(28,tele(cam.position.distanceTo(T))*1.6));return FT.dir*(heroHead()-FT.dir*FT.len-cine.s)>12||t>13;}},   /* ends as the tail clears the camera */
  track:{ja:'並走',en:'Tracking',ok:()=>fs.stop<0,start(){cine.u=Math.random()<.5?0:1;},
-  upd(t){const f=Math.min(1,t/10),u=cine.u?1-f:f,s=heroHead()-FT.dir*FT.len*(.95-.85*u);cam.position.fromArray(beside(s,13,2.2,Q));T.fromArray(onTrain(s+FT.dir*35,1.8,Q2));cam.fov=40;return t>10;}},
+  upd(t){const f=sm5(Math.min(1,t/10)),u=cine.u?1-f:f,s=heroHead()-FT.dir*FT.len*(.95-.85*u);cam.position.fromArray(beside(s,13,2.2,Q));T.fromArray(onTrain(s+FT.dir*35,1.8,Q2));cam.fov=40;return t>10;}},
  catch:{ja:'追いつく',en:'Aerial, catching up',ok:()=>fs.stop<0&&fs.v>40,
   start(){cine.v=fs.v+30;cine.s0=fs.s-FT.dir*300;cine.sim0=simT;cine.h=55+Math.random()*50;cine.lat=30+Math.random()*25;},
   upd(t){const s=cine.s0+FT.dir*cine.v*(simT-cine.sim0);cam.position.fromArray(beside(s,cine.lat,cine.h,Q));aimRel(REL.head()+20,1.8);cam.fov=38;return t>14||FT.dir*(s-heroHead())>200;}},
@@ -1201,12 +1201,19 @@ function tourHop(now){const pk=tourPick();if(!pk){TOUR.n=0;nextShot(now);return;
  const w=ev.why,nm=tName(tr);TOUR.why=`${w[0]} ${w[1]}${w[2]?' · '+w[2].name:''} — ${nm[1]}`;
  TOUR.hops++;const big=TOUR.hops>=3&&Math.random()<.4;if(big)TOUR.hops=0;
  const A=orbOf(p0,t0,f0);cine.t0=now;SHOTS[cine.shot].upd(0);const B0=orbOf(cam.position,T,cam.fov);
- TOUR.fly={A,t:now,big,dur:flyDur(vwPath(A,B0).S)};
+ TOUR.fly={A,t:now-16,big,dur:flyDur(vwPath(A,B0).S),p0:p0.clone(),t0:t0.clone(),f0,vp:CV.vp.clone(),vt:CV.vt.clone()};
  if(big){const O={cx:CX,cy:0,cz:CZ,r:overDist(),p:1.5,yw:Math.PI/2,f:50};TOUR.fly.O=O;TOUR.fly.d1=flyDur(vwPath(A,O).S)*1.15;TOUR.fly.d2=flyDur(vwPath(O,B0).S)*1.15;TOUR.why='全体 Overview → '+TOUR.why;}
  cam.position.copy(p0);T.copy(t0);cam.fov=f0;}
-function tourCam(now){if(TOUR.fly&&!cine.shot)TOUR.fly=null;   /* a train picked by hand mid-flight cancels the flight */
+const CV={p:new THREE.Vector3(),t:new THREE.Vector3(),vp:new THREE.Vector3(),vt:new THREE.Vector3(),n:0};
+function camVel(now){const dt=(now-CV.n)/1000;if(CV.n&&dt>0&&dt<.25){const k=1-Math.exp(-dt/.12);CV.vp.lerp(Q4.copy(cam.position).sub(CV.p).divideScalar(dt),k);CV.vt.lerp(Q5.copy(T).sub(CV.t).divideScalar(dt),k);}
+ else{CV.vp.set(0,0,0);CV.vt.set(0,0,0);}CV.p.copy(cam.position);CV.t.copy(T);CV.n=now;}
+const Q4=new THREE.Vector3(),Q5=new THREE.Vector3();
+function tourCam(now){const r=tourCam0(now);camVel(now);return r;}
+function tourCam0(now){if(TOUR.fly&&!cine.shot)TOUR.fly=null;   /* a train picked by hand mid-flight cancels the flight */
  if(TOUR.fly){const F=TOUR.fly,el=now-F.t;
   cine.t0=now;SHOTS[cine.shot].upd(0);const B=orbOf(cam.position,T,cam.fov);let a,b,t,done=false;
+  /* the start keeps drifting with the outgoing shot's motion (decaying), so the flight picks up from a moving camera */
+  if(F.vp){const tau=1.6,g=tau*(1-Math.exp(-el/1000/tau));F.A=orbOf(Q4.copy(F.p0).addScaledVector(F.vp,g),Q5.copy(F.t0).addScaledVector(F.vt,g),F.f0);}
   if(F.big){const d1=F.d1,hold=4000,d2=F.d2;
    if(el<d1){a=F.A;b=F.O;t=el/d1;}else if(el<d1+hold){a=b=F.O;t=0;}else{a=F.O;b=B;t=(el-d1-hold)/d2;done=t>=1;}}
   else{a=F.A;b=B;t=el/F.dur;done=t>=1;}
@@ -1214,7 +1221,7 @@ function tourCam(now){if(TOUR.fly&&!cine.shot)TOUR.fly=null;   /* a train picked
   $('#shot').textContent=TOUR.why;if(done){TOUR.fly=null;cine.t0=now;}
   const dd=cam.position.distanceTo(T);cam.near=Math.max(.5,dd*.02);cam.far=dd*5+160000;ovf=ss(20000,300000,dd);U.uFadeNear.value=Math.max(30000,dd*3);U.uFadeFar.value=Math.max(150000,dd*6);return;}
  const done=!cine.shot||SHOTS[cine.shot].upd((now-cine.t0)/1000);
- if(done){TOUR.n++;if(fs.stop>=0||fs.v<20)TOUR.n=TOUR.max;if(TOUR.n>=TOUR.max){tourHop(now);if(TOUR.fly)return tourCam(now);}else{nextShot(now);const sh=SHOTS[cine.shot],nm=tName(FT);$('#shot').textContent=`${sh.ja} ${sh.en} — ${nm[1]}`;}SHOTS[cine.shot].upd(0);}
+ if(done){TOUR.n++;if(fs.stop>=0||fs.v<20)TOUR.n=TOUR.max;if(TOUR.n>=TOUR.max){tourHop(now);if(TOUR.fly)return tourCam0(now);}else{nextShot(now);const sh=SHOTS[cine.shot],nm=tName(FT);$('#shot').textContent=`${sh.ja} ${sh.en} — ${nm[1]}`;}SHOTS[cine.shot].upd(0);}
  cam.near=cine.shot==='onboard'?.12:Math.max(.5,cam.position.distanceTo(T)*.05);cam.far=160000;ovf=0;U.uFadeNear.value=30000;U.uFadeFar.value=150000;}
 function cineCam(now){if(TOUR.on)return tourCam(now);if(!cine.shot||(cine.shot!=='arrive'&&cine.shot!=='station'&&SHOTS.arrive.ok()&&cine.last!=='arrive'))nextShot(now);if(SHOTS[cine.shot].upd((now-cine.t0)/1000)){nextShot(now);SHOTS[cine.shot].upd(0);}
  cam.near=cine.shot==='onboard'?.12:Math.max(.5,cam.position.distanceTo(T)*.05);cam.far=160000;ovf=0;U.uFadeNear.value=30000;U.uFadeFar.value=150000;}
