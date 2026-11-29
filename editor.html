@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>ShinkaViz · nose shape editor</title>
+<style>
+/* ShinkaViz nose shape editor. Edits data/models/<family>.js: drag the points in the side, plan and front views over your
+   reference drawings; the 3D view rebuilds from the same code the app uses. Saving writes the data file back out. */
+:root{color-scheme:dark;--ink:#d6ecff;--dim:#7f99b0;--acc:#5cc8ff;--line:rgba(92,200,255,.3);--bg:#02070d;--panel:rgba(0,10,20,.85)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.35 system-ui,sans-serif;overflow:hidden}
+#app{display:grid;grid-template-columns:270px 1fr;height:100vh}
+#side{border-right:1px solid var(--line);padding:10px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+#side h1{font-size:15px;margin:0}#side h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:0 0 6px}
+select,button,input[type=number]{font:inherit;color:var(--ink);background:rgba(0,20,36,.9);border:1px solid var(--line);border-radius:4px;padding:4px 7px}
+button{cursor:pointer}button:hover{border-color:var(--acc)}button.on{background:rgba(92,200,255,.25);color:#fff}button:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#curves{display:grid;gap:1px}
+#curves label{display:flex;align-items:center;gap:7px;padding:3px 4px;border-radius:4px;cursor:pointer}#curves label:hover,#curves label.sel{background:rgba(92,200,255,.12)}
+#curves i{width:14px;height:3px;border-radius:2px;flex:none}#curves small{color:var(--dim);margin-left:auto;font-size:11px}
+#pt{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center}#pt input{width:100%}
+#status{font-size:12px;color:var(--dim);white-space:pre-wrap}#status.err{color:#ff8a7a}
+.k{color:var(--dim)}.hint{font-size:12px;color:var(--dim);line-height:1.45}.hint b{color:var(--ink);font-weight:600}
+#views{display:grid;grid-template-columns:1.6fr 1fr;grid-template-rows:1fr 1fr;min-height:0}
+.view{position:relative;border:1px solid var(--line);margin:-1px 0 0 -1px;min-width:0;min-height:0;overflow:hidden}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.vbar{position:absolute;left:6px;top:6px;right:6px;display:flex;gap:5px;align-items:center;flex-wrap:wrap;pointer-events:none}
+.vbar>*{pointer-events:auto}.vbar b{font-size:12px;background:var(--panel);padding:3px 7px;border-radius:4px;border:1px solid var(--line)}
+.vbar button{padding:2px 7px;font-size:12px}.vbar input[type=range]{width:80px}
+.coord{position:absolute;right:6px;bottom:5px;font:11px ui-monospace,monospace;color:var(--dim);pointer-events:none}
+#v3 canvas{cursor:grab}
+#draft{display:none;color:#ffd27a}#draft.on{display:inline}
+</style>
+</head>
+<body>
+<div id="app">
+ <aside id="side">
+  <div><h1>Nose shape editor</h1><div class="hint">ShinkaViz · edits <code id="fname">data/models/…</code></div></div>
+  <div class="row"><select id="fam" aria-label="Train family"></select><span id="draft">● unsaved draft</span></div>
+  <div><h2>Curves <button id="all" style="float:right;padding:0 6px;font-size:11px">all / none</button></h2><div id="curves"></div></div>
+  <div><h2>Selected point</h2><div id="pt"><span class="k">none</span></div>
+   <div class="row" style="margin-top:6px"><button id="del" disabled>Delete point</button></div></div>
+  <div><h2>Section</h2><div class="row"><span class="k">d</span><input type="range" id="secD" min="0" max="10" step="0.01" style="flex:1"><span id="secV" class="k"></span></div>
+   <div class="hint">Shown as the cross-section in the front view and a marker in the side and plan views (drag the marker).</div></div>
+  <div><h2>File</h2><div class="row"><button id="undo" title="Ctrl+Z">Undo</button><button id="redo" title="Ctrl+Shift+Z">Redo</button><button id="revert">Revert</button></div>
+   <div class="row" style="margin-top:6px"><button id="save">Save file…</button><button id="copy">Copy</button><a id="open" href="index.html?draft" target="_blank" style="color:var(--acc)">Open app with drafts ↗</a></div>
+   <div id="status"></div></div>
+  <div class="hint"><b>Drag</b> a point to move it. <b>Double-click</b> a line to add a point; <b>Delete</b> removes the selected one.
+   <b>Drag empty space</b> to pan, <b>wheel</b> to zoom. <b>Image…</b> loads a reference drawing into a view; <b>Scale</b>: click two
+   points on it a known distance apart; <b>Move</b>: drag the image into place. Edits autosave as a draft in this browser;
+   <b>Save file</b> writes <code>data/models/&lt;family&gt;.js</code> for committing.</div>
+ </aside>
+ <main id="views">
+  <section class="view" id="vside" data-v="side"><canvas></canvas><div class="vbar"><b>Side · d / height</b></div><div class="coord"></div></section>
+  <section class="view" id="vfront" data-v="front"><canvas></canvas><div class="vbar"><b>Front · width / height</b></div><div class="coord"></div></section>
+  <section class="view" id="vplan" data-v="plan"><canvas></canvas><div class="vbar"><b>Plan · d / half-width</b></div><div class="coord"></div></section>
+  <section class="view" id="v3"><canvas></canvas><div class="vbar"><b>3D</b><button id="r3">Reset view</button></div></section>
+ </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="data/models/s500.js"></script>
+<script src="data/models/n700.js"></script>
+<script src="data/models/e5.js"></script>
+<script src="data/models/e6.js"></script>
+<script src="data/models/e8.js"></script>
+<script src="data/models/e7.js"></script>
+<script src="data/models/r700.js"></script>
+<script src="js/trainmodels.js"></script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+/* ---------- what can be edited, per family ----------
+   kinds: top / canopy / under / shoulder: profile tables [d, value] drawn in the side view (canopy as roof + rise);
+   width: [d, half-width] in the plan view; side [d, h]; plan [d, z]; front [z, h]; c3zh [d, z, h] and c3hz [d, h, z]: creases
+   shown in all three views; panes: a list of closed plan outlines. mirror: also drawn on the other side; closed: a loop. */
+const TABS=[['TAB_T','top','Roof line (nose top)'],['TAB_C','canopy','Cab canopy rise'],['TAB_B','under','Underside'],['TAB_W','width','Half-width']];
+const SCHEMA={
+ s500:{name:'500 series',items:[...TABS,['GLASS','panes','Cab glazing (plan)']]},
+ n700:{name:'N700 family',items:[...TABS,['HW','shoulder','Widest-point height'],['A1','c3zh','Wing crease A1'],['A2','c3zh','Wing crease A2'],['B','c3zh','Cab hump base B'],
+  ['C','c3zh','Outer side crease C'],['LCR','c3zh','Crease over headlights L'],['LL','c3zh','Headlight / shoulder line'],['CY','c3zh','Accent line'],
+  ['WIN','front','Windscreen',{closed:1}],['CONE','front','Nose cone outline',{mirror:1}],['LIN','front','Headlight arc',{mirror:1}],['LAMP','side','Headlight slot',{closed:1}]]},
+ e5:{name:'E5 / H5',items:[...TABS,['SWEEP','side','Pink stripe sweep'],['GLASS','plan','Windscreen (plan)',{mirror:1}]]},
+ e6:{name:'E6',items:[...TABS,['RED','side','Red / silver boundary'],['ARROW','side','Silver arrow'],['FLASH','side','Red flash'],['GLASS','plan','Windscreen (plan)',{mirror:1}]]},
+ e8:{name:'E8',items:[...TABS,['PURPLE','side','Purple / yellow boundary'],['YELLOW','side','Yellow band lower edge'],['GLASS','plan','Windscreen (plan)',{mirror:1}]]},
+ e7:{name:'E7 / W7',items:[...TABS,['CU','c3hz','Upper copper band (section crease)'],['WIN','front','Windscreen',{mirror:1}],['VFOOT','front','Copper V foot',{mirror:1}],
+  ['LBAND','side','Lower copper band'],['LAMP','side','Headlight slit',{closed:1}]]},
+ r700:{name:'700 series',items:[...TABS,['COWL','side','Cab cowl edge'],['SKIRT','side','Grey skirt line'],['WIN','front','Windscreen',{mirror:1}]]}};
+const HEAD={s500:'500 series (JR West V-set end car)',n700:'N700 family (N700A Nozomi, 7000/8000 Sakura/Kodama, N700S Kamome)',e5:'E5 / H5 (Hayabusa, Yamabiko, Nasuno)',
+ e6:'E6 (Komachi)',e8:'E8 (Tsubasa)',e7:'E7 / W7 (Hokuriku and Joetsu)',r700:'700 series Rail Star (Sanyo Kodama)'};
+const PAL=['#ffb347','#5cff9a','#ff6a8a','#5cc8ff','#ffe066','#c38bff','#ff8a3c','#7affea','#ff5ce0','#9fdcff','#b6ff5c','#ffa0a0','#a0b4ff','#ffd27a'];
+const VIEWS={side:'dh',plan:'dz',front:'zh'};
+/* which views show a kind, and how a point maps to each view's (x, y) and back */
+const KV={top:['side'],canopy:['side'],under:['side'],shoulder:['side'],width:['plan'],side:['side'],plan:['plan'],front:['front'],panes:['plan'],c3zh:['side','plan','front'],c3hz:['side','plan','front']};
+
+const PRISTINE=JSON.parse(JSON.stringify(window.MODELS));
+const LS=k=>'shinkaviz.model.'+k;
+let fam=null,D=null,spec=null,Mdl=null,LN=10,LEN=27,lines=null,errMsg='',sel=null,hidden=new Set(),secD=3,undo=[],redo=[];
+for(const k of Object.keys(SCHEMA)){const o=document.createElement('option');o.value=k;o.textContent=SCHEMA[k].name;$('#fam').appendChild(o);}
+
+/* ---------- data access ---------- */
+function items(){return SCHEMA[fam].items.map(([key,kind,label,o],i)=>({key,kind,label,o:o||{},col:PAL[i%PAL.length]})).filter(it=>D[it.key]);}
+const roof=d=>tabv(D.TAB_T,d);
+function tabv(T,d){if(d<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(d<=T[i][0]){const [d0,v0]=T[i-1],[d1,v1]=T[i];return v0+(v1-v0)*(d-d0)/((d1-d0)||1);}return T[T.length-1][1];}
+/* the polylines of an item: arrays of point refs {arr, i} with their view coordinates */
+function polys(it){if(it.kind==='panes')return D[it.key].map(P=>P);return [D[it.key]];}
+function toView(it,q,view){const k=it.kind;
+ if(k==='top'||k==='under'||k==='shoulder'||k==='side')return [q[0],q[1]];
+ if(k==='canopy')return [q[0],roof(q[0])+q[1]];
+ if(k==='width'||k==='plan'||k==='panes')return [q[0],q[1]];
+ if(k==='front')return [q[0],q[1]];
+ const [d,z,h]=k==='c3zh'?[q[0],q[1],q[2]]:[q[0],q[2],q[1]];
+ return view==='side'?[d,h]:view==='plan'?[d,z]:[z,h];}
+function fromView(it,q,view,x,y){const k=it.kind;
+ if(k==='canopy'){q[0]=x;q[1]=Math.max(0,y-roof(x));return;}
+ if(k==='c3zh'||k==='c3hz'){const iz=k==='c3zh'?1:2,ih=k==='c3zh'?2:1;if(view==='side'){q[0]=x;q[ih]=y;}else if(view==='plan'){q[0]=x;q[iz]=y;}else{q[iz]=x;q[ih]=y;}return;}
+ q[0]=x;q[1]=y;}
+const isTab=it=>['top','canopy','under','shoulder','width'].includes(it.kind);
+const r4=v=>Math.round(v*1e4)/1e4;
+
+/* ---------- load / save ---------- */
+function setFam(k){fam=k;let d=PRISTINE[k],dr=false;try{const j=localStorage.getItem(LS(k));if(j){d=JSON.parse(j);dr=true;}}catch(_){}
+ D=JSON.parse(JSON.stringify(d));undo=[];redo=[];sel=null;hidden=new Set();
+ $('#fname').textContent=`data/models/${k}.js`;$('#fam').value=k;try{localStorage.setItem('shinkaviz.editor.fam',k);}catch(_){}
+ rebuild(true);secD=Math.min(LN,Math.max(0,LN*.45));$('#secD').max=String(LN);$('#secD').value=String(secD);
+ $('#draft').classList.toggle('on',dr);listCurves();showPt();for(const v of Object.values(V))v.fit();loadRefs();draw();}
+function snapshot(){undo.push(JSON.stringify(D));if(undo.length>200)undo.shift();redo=[];}
+function changed(){try{localStorage.setItem(LS(fam),JSON.stringify(D));$('#draft').classList.add('on');}catch(_){}rebuildSoon();showPt();draw();}
+function fileText(){const num=v=>{const s=(+v).toFixed(4).replace(/\.?0+$/,'');return s==='-0'||s===''?'0':s;},val=x=>Array.isArray(x)?'['+x.map(val).join(',')+']':num(x);
+ return `/* ${HEAD[fam]}: nose shape data for js/trainmodels.js. Edit with editor.html (it saves this file).\n   d = metres back from the nose tip, h = height above the rail, z = half-width (right side). */\n(window.MODELS=window.MODELS||{}).${fam}={\n`+
+  Object.entries(D).map(([k,v])=>`"${k}":${val(v)}`).join(',\n')+'\n};\n';}
+$('#save').onclick=async()=>{const txt=fileText();
+ try{if(window.showSaveFilePicker){const h=await showSaveFilePicker({suggestedName:fam+'.js',types:[{description:'ShinkaViz model data',accept:{'text/javascript':['.js']}}]});const w=await h.createWritable();await w.write(txt);await w.close();status(`Saved ${h.name}. Commit it as data/models/${fam}.js.`);return;}}
+ catch(e){if(e.name==='AbortError')return;}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/javascript'}));a.download=fam+'.js';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);status(`Downloaded ${fam}.js; it replaces data/models/${fam}.js.`);};
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(fileText());status('Copied the file contents.');}catch(e){status('Copy failed: '+e.message,true);}};
+$('#revert').onclick=()=>{if(!confirm(`Discard the draft and go back to data/models/${fam}.js as loaded?`))return;try{localStorage.removeItem(LS(fam));}catch(_){}setFam(fam);status('Reverted to the file.');};
+$('#undo').onclick=()=>{if(!undo.length)return;redo.push(JSON.stringify(D));D=JSON.parse(undo.pop());sel=null;changed();};
+$('#redo').onclick=()=>{if(!redo.length)return;undo.push(JSON.stringify(D));D=JSON.parse(redo.pop());sel=null;changed();};
+function status(t,err){const s=$('#status');s.textContent=t;s.classList.toggle('err',!!err);}
+
+/* ---------- model rebuild (same builder as the app; the end car, nose forward) ---------- */
+let rbT=0,rbPend=false;
+function rebuild(now){window.MODELS[fam]=D;const F=TRAIN_FAMILIES[fam];LEN=F[1];
+ try{spec=F[0]();LN=spec.LN;Mdl=buildModel(spec);const S=Mdl.carLines(LEN,true,false,null),g=Mdl.carGeo(LEN,true,false);lines=S;errMsg='';set3D(S,g);}
+ catch(e){errMsg='Model build failed: '+e.message;console.error(e);}
+ status(errMsg,!!errMsg);rbT=performance.now();}
+function rebuildSoon(){if(rbPend)return;rbPend=true;const w=Math.max(0,120-(performance.now()-rbT));setTimeout(()=>{rbPend=false;rebuild();draw();},w);}
+
+/* ---------- curve list and point readout ---------- */
+function listCurves(){const box=$('#curves');box.innerHTML='';
+ for(const it of items()){const l=document.createElement('label');l.dataset.key=it.key;const c=document.createElement('input');c.type='checkbox';c.checked=!hidden.has(it.key);
+  c.onchange=()=>{if(c.checked)hidden.delete(it.key);else hidden.add(it.key);draw();};
+  const sw=document.createElement('i');sw.style.background=it.col;const t=document.createElement('span');t.textContent=it.label;const s=document.createElement('small');s.textContent=KV[it.kind].join('·');
+  l.append(c,sw,t,s);if(sel&&sel.key===it.key)l.classList.add('sel');box.appendChild(l);}}
+function showPt(){const box=$('#pt');box.innerHTML='';$('#del').disabled=!sel;
+ for(const l of document.querySelectorAll('#curves label'))l.classList.toggle('sel',!!sel&&l.dataset.key===sel.key);
+ if(!sel){box.innerHTML='<span class="k">none</span>';return;}
+ const it=items().find(x=>x.key===sel.key),arr=polyArr(sel),q=arr[sel.i];if(!q){sel=null;return showPt();}
+ const names={top:['d','roof h'],canopy:['d','rise'],under:['d','underside h'],shoulder:['d','h'],width:['d','half-width z'],side:['d','h'],plan:['d','z'],panes:['d','z'],front:['z','h'],c3zh:['d','z','h'],c3hz:['d','h','z']}[it.kind];
+ const hd=document.createElement('span');hd.className='k';hd.style.gridColumn='1/3';hd.textContent=`${it.label} · point ${sel.i+1} of ${arr.length}`;box.appendChild(hd);
+ names.forEach((n,j)=>{const lb=document.createElement('span');lb.className='k';lb.textContent=n;const inp=document.createElement('input');inp.type='number';inp.step='0.005';inp.value=String(r4(q[j]));
+  inp.onchange=()=>{const v=parseFloat(inp.value);if(!isFinite(v))return;snapshot();q[j]=v;if(isTab(it))clampTab(arr,sel.i);changed();};box.append(lb,inp);});}
+function polyArr(s){const v=D[s.key];return s.p!==undefined?v[s.p]:v;}
+/* profile tables stay sorted by d; their first and last points keep their d (nose tip and the end of the nose) */
+function clampTab(arr,i){const n=arr.length;if(i===0||i===n-1)return;arr[i][0]=Math.min(arr[i+1][0]-.005,Math.max(arr[i-1][0]+.005,arr[i][0]));}
+$('#del').onclick=delSel;
+function delSel(){if(!sel)return;const it=items().find(x=>x.key===sel.key),arr=polyArr(sel);if(arr.length<=2||(isTab(it)&&(sel.i===0||sel.i===arr.length-1))){status('Kept: a line needs at least two points, and a table keeps its end points.',true);return;}
+ snapshot();arr.splice(sel.i,1);sel=null;changed();}
+$('#secD').oninput=e=>{secD=+e.target.value;draw();};
+
+/* ---------- 2D views ---------- */
+class View{constructor(el){this.el=el;this.v=el.dataset.v;this.cv=el.querySelector('canvas');this.g=this.cv.getContext('2d');this.k=60;this.ox=0;this.oy=0;this.ref=null;this.mode=null;this.pick=[];
+  this.bar(el.querySelector('.vbar'));this.events();}
+ fit(){const r=this.el.getBoundingClientRect();if(this.v==='front'){this.k=Math.min(r.width/4.6,r.height/4.6);this.ox=0;this.oy=2;}
+  else if(this.v==='side'){this.k=Math.min(r.width/(LN+3),r.height/5);this.ox=(LN+3)/2-.8;this.oy=2;}else{this.k=Math.min(r.width/(LN+3),r.height/4.2);this.ox=(LN+3)/2-.8;this.oy=0;}}
+ sx(x){return this.W/2+(x-this.ox)*this.k;}sy(y){return this.H/2-(y-this.oy)*this.k;}
+ wx(px){return this.ox+(px-this.W/2)/this.k;}wy(py){return this.oy-(py-this.H/2)/this.k;}
+ bar(b){const mk=(t,f,ti)=>{const x=document.createElement('button');x.textContent=t;if(ti)x.title=ti;x.onclick=f;b.appendChild(x);return x;};
+  const fi=document.createElement('input');fi.type='file';fi.accept='image/*';fi.hidden=true;b.appendChild(fi);
+  fi.onchange=()=>{const f=fi.files[0];if(!f)return;this.setImage(f,null);fi.value='';};
+  mk('Image…',()=>fi.click(),'Load a reference drawing into this view');
+  this.bScale=mk('Scale',()=>{this.mode=this.mode==='scale'?null:'scale';this.pick=[];this.modes();},'Click two points on the drawing a known distance apart');
+  this.bMove=mk('Move',()=>{this.mode=this.mode==='move'?null:'move';this.modes();},'Drag the drawing into place');
+  this.bFlip=mk('Flip',()=>{if(!this.ref)return;const r=this.ref;r.ox+=r.flip?-r.img.width*r.s:r.img.width*r.s;r.flip=!r.flip;this.saveRef();draw();},'Mirror the drawing left-right');
+  const op=document.createElement('input');op.type='range';op.min='0';op.max='1';op.step='.05';op.value='.5';op.title='Drawing opacity';op.oninput=()=>{if(this.ref){this.ref.op=+op.value;this.saveRef();draw();}};this.op=op;b.appendChild(op);
+  mk('×',()=>{this.ref=null;refDel(this.key());draw();},'Remove the drawing');mk('Fit',()=>{this.fit();draw();},'Frame the nose');}
+ modes(){this.bScale.classList.toggle('on',this.mode==='scale');this.bMove.classList.toggle('on',this.mode==='move');this.cv.style.cursor=this.mode==='scale'?'crosshair':this.mode==='move'?'move':'default';}
+ key(){return fam+'/'+this.v;}
+ setImage(blob,t){const img=new Image();img.onload=()=>{const r=t||{s:LN/Math.max(1,img.width*.6),flip:false,op:.5};
+   if(!t){r.ox=this.wx(this.W*.1);r.oy=this.wy(this.H*.1);}this.ref={...r,img,blob};this.op.value=String(this.ref.op);if(!t)this.saveRef();draw();};img.src=URL.createObjectURL(blob);}
+ saveRef(){const r=this.ref;if(r)refPut(this.key(),{blob:r.blob,s:r.s,ox:r.ox,oy:r.oy,flip:r.flip,op:r.op});}
+ events(){const cv=this.cv;let drag=null;
+  cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,wx=this.wx(px),wy=this.wy(py);this.k*=Math.exp(-e.deltaY*.0015);this.ox=wx-(px-this.W/2)/this.k;this.oy=wy+(py-this.H/2)/this.k;draw();},{passive:false});
+  cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;cv.setPointerCapture(e.pointerId);
+   if(this.mode==='scale'&&this.ref){this.pick.push([this.wx(px),this.wy(py)]);if(this.pick.length===2){const [a,b]=this.pick,dw=Math.hypot(b[0]-a[0],b[1]-a[1]);
+     const m=parseFloat(prompt('Real distance between those two points, in metres:','1'));if(m>0&&dw>0){const f=m/dw,R=this.ref;R.ox=a[0]+(R.ox-a[0])*f;R.oy=a[1]+(R.oy-a[1])*f;R.s*=f;this.saveRef();}
+     this.pick=[];this.mode='move';this.modes();}draw();return;}
+   if(this.mode==='move'&&this.ref){drag={t:'img',px,py,ox:this.ref.ox,oy:this.ref.oy};return;}
+   if(this.v==='side'||this.v==='plan'){if(Math.abs(this.sx(secD)-px)<5){drag={t:'sec'};return;}}
+   const h=this.hit(px,py);if(h){sel=h;snapshot();drag={t:'pt',moved:false};showPt();draw();return;}
+   if(sel){sel=null;showPt();}drag={t:'pan',px,py,ox:this.ox,oy:this.oy};draw();});
+  cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+   this.el.querySelector('.coord').textContent=`${VIEWS[this.v][0]} ${this.wx(px).toFixed(3)}  ${VIEWS[this.v][1]} ${this.wy(py).toFixed(3)} m`;
+   if(!drag){cv.style.cursor=this.mode==='scale'?'crosshair':this.mode==='move'?'move':this.hit(px,py)?'pointer':(this.v!=='front'&&Math.abs(this.sx(secD)-px)<5)?'ew-resize':'default';return;}
+   if(drag.t==='pan'){this.ox=drag.ox-(px-drag.px)/this.k;this.oy=drag.oy+(py-drag.py)/this.k;draw();}
+   else if(drag.t==='img'){this.ref.ox=drag.ox+(px-drag.px)/this.k;this.ref.oy=drag.oy-(py-drag.py)/this.k;draw();}
+   else if(drag.t==='sec'){secD=Math.max(0,Math.min(LN,this.wx(px)));$('#secD').value=String(secD);draw();}
+   else if(drag.t==='pt'){const it=items().find(x=>x.key===sel.key),arr=polyArr(sel),q=arr[sel.i];let x=r4(this.wx(px)),y=r4(this.wy(py));
+    if(isTab(it)&&(sel.i===0||sel.i===arr.length-1))x=q[0];fromView(it,q,this.v,x,y);if(isTab(it))clampTab(arr,sel.i);drag.moved=true;changed();}});
+  cv.addEventListener('pointerup',()=>{if(drag&&drag.t==='pt'&&!drag.moved)undo.pop();if(drag&&drag.t==='img')this.saveRef();drag=null;});
+  cv.addEventListener('dblclick',e=>{const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,s=this.hitSeg(px,py);if(!s)return;
+   const it=items().find(x=>x.key===s.key),arr=polyArr(s),a=arr[s.i],b=arr[(s.i+1)%arr.length],q=a.map((v,j)=>r4(v+(b[j]-v)*s.t));snapshot();arr.splice(s.i+1,0,q);sel={key:s.key,p:s.p,i:s.i+1};changed();});}
+ /* points of every visible editable curve shown in this view, nearest within 9 px (the selected curve wins ties) */
+ hit(px,py){let best=null,bd=81;for(const it of items()){if(hidden.has(it.key)||!KV[it.kind].includes(this.v))continue;
+   polys(it).forEach((arr,p)=>arr.forEach((q,i)=>{const [x,y]=toView(it,q,this.v),d2=(this.sx(x)-px)**2+(this.sy(y)-py)**2-(sel&&sel.key===it.key?20:0);if(d2<bd){bd=d2;best={key:it.key,p:it.kind==='panes'?p:undefined,i};}}));}return best;}
+ hitSeg(px,py){let best=null,bd=64;for(const it of items()){if(hidden.has(it.key)||!KV[it.kind].includes(this.v))continue;
+   polys(it).forEach((arr,p)=>{const n=arr.length,closed=it.kind==='panes'||it.o.closed;for(let i=0;i<(closed?n:n-1);i++){const A=toView(it,arr[i],this.v),B=toView(it,arr[(i+1)%n],this.v);
+     const ax=this.sx(A[0]),ay=this.sy(A[1]),bx=this.sx(B[0]),by=this.sy(B[1]),L=(bx-ax)**2+(by-ay)**2;if(!L)continue;const t=Math.max(0,Math.min(1,((px-ax)*(bx-ax)+(py-ay)*(by-ay))/L));
+     const d2=(ax+(bx-ax)*t-px)**2+(ay+(by-ay)*t-py)**2;if(d2<bd&&t>.02&&t<.98){bd=d2;best={key:it.key,p:it.kind==='panes'?p:undefined,i,t};}}});}return best;}
+ draw(){const cv=this.cv,r=this.el.getBoundingClientRect(),dpr=devicePixelRatio||1;this.W=r.width;this.H=r.height;
+  if(cv.width!==Math.round(r.width*dpr)||cv.height!==Math.round(r.height*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);}
+  const g=this.g;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,this.W,this.H);
+  /* reference drawing */
+  const R=this.ref;if(R&&R.img.complete){g.save();g.globalAlpha=R.op;const w=R.img.width*R.s*this.k,h=R.img.height*R.s*this.k,x=this.sx(R.ox),y=this.sy(R.oy);
+   if(R.flip){g.translate(x,y);g.scale(-1,1);g.drawImage(R.img,0,0,w,h);}else g.drawImage(R.img,x,y,w,h);g.restore();}
+  /* grid: 0.1 m faint, 1 m stronger; the rail (h 0), the centre line (z 0) and the nose tip (d 0) */
+  const x0=this.wx(0),x1=this.wx(this.W),y0=this.wy(this.H),y1=this.wy(0);
+  for(const [st,a] of[[.1,.05],[1,.14]]){if(st*this.k<6)continue;g.strokeStyle=`rgba(120,190,255,${a})`;g.lineWidth=1;g.beginPath();
+   for(let x=Math.ceil(x0/st)*st;x<=x1;x+=st){const X=Math.round(this.sx(x))+.5;g.moveTo(X,0);g.lineTo(X,this.H);}
+   for(let y=Math.ceil(y0/st)*st;y<=y1;y+=st){const Y=Math.round(this.sy(y))+.5;g.moveTo(0,Y);g.lineTo(this.W,Y);}g.stroke();}
+  g.strokeStyle='rgba(120,190,255,.45)';g.beginPath();g.moveTo(0,this.sy(0));g.lineTo(this.W,this.sy(0));g.moveTo(this.sx(0),0);g.lineTo(this.sx(0),this.H);g.stroke();
+  g.fillStyle='rgba(127,153,176,.8)';g.font='10px system-ui';for(let x=Math.ceil(x0);x<=x1;x++)g.fillText(x+'',this.sx(x)+2,this.H-4);for(let y=Math.ceil(y0);y<=y1;y++)g.fillText(y+'',3,this.sy(y)-2);
+  /* the built model's lines, projected */
+  if(lines){const P=lines.p,C=lines.c,half=LEN/2;g.lineWidth=1;
+   for(let i=0;i<P.length;i+=6){const ax=P[i],ay=P[i+1],az=P[i+2],bx=P[i+3],by=P[i+4],bz=P[i+5],da=half-ax,db=half-bx;let A,B;
+    if(this.v==='side'){if(az<-.05&&bz<-.05)continue;A=[da,ay];B=[db,by];}else if(this.v==='plan'){A=[da,az];B=[db,bz];}else{if(da>LN+.6&&db>LN+.6)continue;A=[az,ay];B=[bz,by];}
+    const c=i/2,m=Math.max(C[c],C[c+1],C[c+2],.01);g.strokeStyle=`rgba(${C[c]/m*235|0},${C[c+1]/m*235|0},${C[c+2]/m*235|0},${Math.min(.9,.3+m*.3).toFixed(2)})`;
+    g.beginPath();g.moveTo(this.sx(A[0]),this.sy(A[1]));g.lineTo(this.sx(B[0]),this.sy(B[1]));g.stroke();}}
+  /* section marker and the cross-section at d */
+  if(Mdl){if(this.v==='front'){const p=Mdl.prof(half0(),LEN,true,false),o=[];for(let k=0;k<=96;k++){const q=Mdl.sec(k/96*Math.PI*2,p,0);o.push([q[0],q[1]]);}
+    g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=1.6;g.beginPath();o.forEach(([x,y],k)=>k?g.lineTo(this.sx(x),this.sy(y)):g.moveTo(this.sx(x),this.sy(y)));g.stroke();
+    g.fillStyle='#fff';g.fillText(`section at d ${secD.toFixed(2)} m`,8,this.H-18);}
+   else{g.strokeStyle='rgba(255,255,255,.6)';g.setLineDash([4,4]);g.beginPath();g.moveTo(this.sx(secD),0);g.lineTo(this.sx(secD),this.H);g.stroke();g.setLineDash([]);}}
+  /* editable curves */
+  for(const it of items().sort((a,b)=>(b.kind==='canopy')-(a.kind==='canopy'))){if(hidden.has(it.key)||!KV[it.kind].includes(this.v))continue;const S=sel&&sel.key===it.key;
+   polys(it).forEach((arr,p)=>{const closed=it.kind==='panes'||it.o.closed,pts=arr.map(q=>toView(it,q,this.v));
+    const lp=it.kind==='canopy'?(()=>{const o=[],a=arr[0][0],b=arr[arr.length-1][0];for(let k=0;k<=120;k++){const d=a+(b-a)*k/120;o.push([d,roof(d)+tabv(arr,d)]);}return o;})():pts;
+    const line=(m,dash)=>{g.setLineDash(dash?[5,4]:[]);g.beginPath();lp.forEach(([x,y],k)=>{const X=this.sx(m&&this.v==='front'?-x:x),Y=this.sy(m&&this.v==='plan'?-y:y);k?g.lineTo(X,Y):g.moveTo(X,Y);});if(closed)g.closePath();g.stroke();};
+    g.strokeStyle=it.col;g.lineWidth=S?2.4:1.6;line(false,it.kind==='canopy');if(it.o.mirror||it.kind==='c3zh'||it.kind==='c3hz'){g.lineWidth=1;g.globalAlpha=.5;line(true,true);g.globalAlpha=1;}g.setLineDash([]);
+    pts.forEach(([x,y],i)=>{const on=S&&sel.i===i&&(sel.p===undefined||sel.p===p),X=this.sx(x),Y=this.sy(y);g.fillStyle=on?'#fff':it.col;g.strokeStyle='#000';g.lineWidth=1;g.beginPath();g.arc(X,Y,on?5.5:3.6,0,7);g.fill();g.stroke();});});}
+  if(this.mode==='scale'){g.fillStyle='#ffd27a';g.fillText(this.pick.length?'Click the second point':'Click the first point of a known distance',8,this.H-34);for(const [x,y] of this.pick){g.beginPath();g.arc(this.sx(x),this.sy(y),4,0,7);g.fill();}}}}
+const half0=()=>LEN/2-secD;
+const V={};for(const el of document.querySelectorAll('.view[data-v]'))V[el.dataset.v]=new View(el);
+let drawPend=false;function draw(){if(drawPend)return;drawPend=true;requestAnimationFrame(()=>{drawPend=false;for(const v of Object.values(V))v.draw();draw3();});}
+addEventListener('resize',draw);
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.target.type==='number')return;
+ if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();delSel();}
+ else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();(e.shiftKey?$('#redo'):$('#undo')).onclick();}
+ else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();$('#redo').onclick();}
+ else if(e.key==='Escape'){sel=null;for(const v of Object.values(V)){v.mode=null;v.pick=[];v.modes();}showPt();draw();}});
+
+/* ---------- reference drawings, kept per family and view in IndexedDB ---------- */
+let dbP=null;function db(){return dbP||(dbP=new Promise((ok,no)=>{const r=indexedDB.open('shinkaviz-editor',1);r.onupgradeneeded=()=>r.result.createObjectStore('refs');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}));}
+async function refPut(k,v){try{const d=await db();d.transaction('refs','readwrite').objectStore('refs').put(v,k);}catch(_){}}
+async function refDel(k){try{const d=await db();d.transaction('refs','readwrite').objectStore('refs').delete(k);}catch(_){}}
+async function refGet(k){try{const d=await db();return await new Promise(ok=>{const q=d.transaction('refs').objectStore('refs').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null);});}catch(_){return null;}}
+async function loadRefs(){for(const v of Object.values(V)){v.ref=null;v.mode=null;v.modes();const r=await refGet(v.key());if(r&&r.blob)v.setImage(r.blob,r);}draw();}
+
+/* ---------- 3D preview ---------- */
+const c3=$('#v3 canvas'),ren=new THREE.WebGLRenderer({canvas:c3,antialias:true}),sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,.05,500);
+const occ=new THREE.MeshBasicMaterial({color:0x02070d,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});
+const hmat=new THREE.ShaderMaterial({vertexShader:'void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);mv.xyz+=n*.0025*max(-mv.z,.1);gl_Position=projectionMatrix*mv;}',
+ fragmentShader:'void main(){gl_FragColor=vec4(.55,.78,1.,1.);}',side:THREE.BackSide});
+const lmat=new THREE.ShaderMaterial({vertexShader:'attribute vec3 col;varying vec3 vC;void main(){vC=col;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'varying vec3 vC;void main(){float m=max(max(vC.r,vC.g),max(vC.b,.01));gl_FragColor=vec4(vC/m*min(1.,.35+m*.4),1.);}'});
+let mObj=null,lObj=null,hObj=null;const orb={yaw:-.75,pitch:.28,dist:13,tx:0,ty:1.9,tz:0};
+function set3D(S,g){if(mObj){sc.remove(mObj,lObj,hObj);mObj.geometry.dispose();lObj.geometry.dispose();}
+ mObj=new THREE.Mesh(g,occ);hObj=new THREE.Mesh(g,hmat);sc.add(hObj);const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(S.p,3));lg.setAttribute('col',new THREE.Float32BufferAttribute(S.c,3));lObj=new THREE.LineSegments(lg,lmat);sc.add(mObj,lObj);}
+{const gp=[];for(let i=-20;i<=20;i++){gp.push(i,0,-6,i,0,6);if(Math.abs(i)<=6)gp.push(-20,0,i,20,0,i);}const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(gp,3));sc.add(new THREE.LineSegments(gg,new THREE.LineBasicMaterial({color:0x123044})));}
+function draw3(){const r=$('#v3').getBoundingClientRect();ren.setPixelRatio(devicePixelRatio||1);ren.setSize(r.width,r.height,false);cam.aspect=r.width/Math.max(1,r.height);cam.updateProjectionMatrix();
+ const tx=LEN/2-LN*.45+orb.tx;cam.position.set(tx+orb.dist*Math.cos(orb.pitch)*Math.cos(orb.yaw),orb.ty+orb.dist*Math.sin(orb.pitch),orb.tz+orb.dist*Math.cos(orb.pitch)*Math.sin(orb.yaw));cam.lookAt(tx,orb.ty,orb.tz);ren.setClearColor(0x02070d);ren.render(sc,cam);}
+{let dr=null;c3.addEventListener('pointerdown',e=>{c3.setPointerCapture(e.pointerId);dr={x:e.clientX,y:e.clientY,pan:e.button===2||e.shiftKey,o:{...orb}};});
+ c3.addEventListener('contextmenu',e=>e.preventDefault());
+ c3.addEventListener('pointermove',e=>{if(!dr)return;const dx=e.clientX-dr.x,dy=e.clientY-dr.y;
+  if(dr.pan){const k=orb.dist*.0015;orb.tx=dr.o.tx-dx*k*Math.sin(orb.yaw);orb.tz=dr.o.tz+dx*k*Math.cos(orb.yaw);orb.ty=dr.o.ty+dy*k;}else{orb.yaw=dr.o.yaw+dx*.006;orb.pitch=Math.max(-1.4,Math.min(1.5,dr.o.pitch+dy*.005));}draw3();});
+ c3.addEventListener('pointerup',()=>{dr=null;});
+ c3.addEventListener('wheel',e=>{e.preventDefault();orb.dist=Math.max(2,Math.min(80,orb.dist*Math.exp(e.deltaY*.0012)));draw3();},{passive:false});
+ $('#r3').onclick=()=>{Object.assign(orb,{yaw:-.75,pitch:.28,dist:13,tx:0,ty:1.9,tz:0});draw3();};}
+
+$('#fam').onchange=e=>setFam(e.target.value);
+$('#all').onclick=()=>{const its=items();if(hidden.size)hidden.clear();else for(const it of its)hidden.add(it.key);listCurves();draw();};
+let start='e7';try{start=new URLSearchParams(location.search).get('family')||localStorage.getItem('shinkaviz.editor.fam')||'e7';}catch(_){}
+setFam(SCHEMA[start]?start:'e7');
+</script>
+</body>
+</html>
