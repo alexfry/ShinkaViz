@@ -1422,7 +1422,7 @@ $('#nowBtn').addEventListener('click',()=>{simT=jstNow();setSpeed(1);clearP=true
 function updClock(){setFace(simT);if(!scrubDrag)$('#scrubIn').value=String(Math.min(100800,Math.max(14400,simT)));{const lv=Math.abs(simT-jstNow())<90&&speed===1;$('#nowBtn').classList.toggle('live',lv);$('#tBtn').classList.toggle('live',lv);}}
 setInterval(drawScrub,15000);addEventListener('resize',drawScrub);
 const E={clock:$('#clock'),cnt:$('#cnt'),spd:$('#spd'),stat:$('#stat'),next:$('#next'),km:$('#km')};let hudT=0,active=0;
-function updHud(){const h=fs,ev=FT.ev,n=tName(FT),md=tStock(FT);$('#tJa').textContent=`${n[0]} · ${md[0]}`;$('#tEn').textContent=`${n[1]} · ${md[1]}`;E.clock.textContent=fmt(simT);updClock();E.cnt.textContent=`${active} trains running`+(LIVE?` · tiles ${LTM.ready}/${LTM.want}`:'');E.spd.textContent=`${Math.round(h.v*3.6)} km/h`;
+function updHud(){const h=fs,ev=FT.ev,n=tName(FT),md=tStock(FT);$('#tJa').textContent=`${n[0]} · ${md[0]}`;$('#tEn').textContent=`${n[1]} · ${md[1]}`;E.clock.textContent=fmt(simT);updClock();E.cnt.textContent=`${active} train${active===1?'':'s'} running`;E.spd.textContent=`${Math.round(h.v*3.6)} km/h`;
  if(h.stop>=0){const e=ev[h.i];E.stat.textContent=simT<e.dep?`${nm(h.stop)}, leaves ${hm(e.dep)}`:`At ${nm(h.stop)}`;}else E.stat.textContent=tunT(FT,h.s)>.5?'トンネル In tunnel':'走行中 Running';
  const ne=ev[h.i+1];E.next.textContent=ne?`${nm(ne.k)} ${hm(ne.arr)}`:'終点 Terminus';{const r=rS(FT,h.s),L=LINES[r.li];E.km.textContent=`${L.ja} ${((r.S-L.st[0].S)/1000).toFixed(1)} km from ${stations[L.st[0].k].name}`;}}
 
