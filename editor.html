@@ -79,13 +79,13 @@ const SCHEMA={
  s500:{name:'500 series',items:[...TABS,['GLASS','panes','Cab glazing (plan)']]},
  n700:{name:'N700 family',items:[...TABS,['HW','shoulder','Widest-point height'],['A1','c3zh','Wing crease A1'],['A2','c3zh','Wing crease A2'],['B','c3zh','Cab hump base B'],
   ['C','c3zh','Outer side crease C'],['LCR','c3zh','Crease over headlights L'],['LL','c3zh','Headlight / shoulder line'],['CY','c3zh','Accent line'],
-  ['WIN','front','Windscreen',{closed:1}],['CONE','front','Nose cone outline',{mirror:1}],['LIN','front','Headlight arc',{mirror:1}],['LAMP','side','Headlight slot',{closed:1}]]},
+  ['WIN','front','Windscreen',{closed:1,surf:1}],['CONE','front','Nose cone outline',{mirror:1}],['LIN','front','Headlight arc',{mirror:1}],['LAMP','side','Headlight slot',{closed:1}]]},
  e5:{name:'E5 / H5',items:[...TABS,['SWEEP','side','Pink stripe sweep'],['GLASS','plan','Windscreen (plan)',{mirror:1}]]},
  e6:{name:'E6',items:[...TABS,['RED','side','Red / silver boundary'],['ARROW','side','Silver arrow'],['FLASH','side','Red flash'],['GLASS','plan','Windscreen (plan)',{mirror:1}]]},
  e8:{name:'E8',items:[...TABS,['PURPLE','side','Purple / yellow boundary'],['YELLOW','side','Yellow band lower edge'],['GLASS','plan','Windscreen (plan)',{mirror:1}]]},
- e7:{name:'E7 / W7',items:[...TABS,['CU','c3hz','Upper copper band (section crease)'],['WIN','front','Windscreen',{mirror:1}],['VFOOT','front','Copper V foot',{mirror:1}],
+ e7:{name:'E7 / W7',items:[...TABS,['CU','c3hz','Upper copper band (section crease)'],['WIN','front','Windscreen',{mirror:1,surf:1}],['VFOOT','front','Copper V foot',{mirror:1}],
   ['LBAND','side','Lower copper band'],['LAMP','side','Headlight slit',{closed:1}]]},
- r700:{name:'700 series',items:[...TABS,['COWL','side','Cab cowl edge'],['SKIRT','side','Grey skirt line'],['WIN','front','Windscreen',{mirror:1}]]}};
+ r700:{name:'700 series',items:[...TABS,['COWL','side','Cab cowl edge'],['SKIRT','side','Grey skirt line'],['WIN','front','Windscreen',{mirror:1,surf:1}]]}};
 const HEAD={s500:'500 series (JR West V-set end car)',n700:'N700 family (N700A Nozomi, 7000/8000 Sakura/Kodama, N700S Kamome)',e5:'E5 / H5 (Hayabusa, Yamabiko, Nasuno)',
  e6:'E6 (Komachi)',e8:'E8 (Tsubasa)',e7:'E7 / W7 (Hokuriku and Joetsu)',r700:'700 series Rail Star (Sanyo Kodama)'};
 const PAL=['#ffb347','#5cff9a','#ff6a8a','#5cc8ff','#ffe066','#c38bff','#ff8a3c','#7affea','#ff5ce0','#9fdcff','#b6ff5c','#ffa0a0','#a0b4ff','#ffd27a'];
@@ -99,12 +99,19 @@ let fam=null,D=null,spec=null,Mdl=null,LN=10,LEN=27,lines=null,errMsg='',sel=nul
 for(const k of Object.keys(SCHEMA)){const o=document.createElement('option');o.value=k;o.textContent=SCHEMA[k].name;$('#fam').appendChild(o);}
 
 /* ---------- data access ---------- */
-function items(){return SCHEMA[fam].items.map(([key,kind,label,o],i)=>({key,kind,label,o:o||{},col:PAL[i%PAL.length]})).filter(it=>D[it.key]);}
+function items(){return SCHEMA[fam].items.map(([key,kind,label,o],i)=>({key,kind,label,o:o||{},col:PAL[i%PAL.length],views:o&&o.surf?['front','plan','side']:KV[kind]})).filter(it=>D[it.key]);}
+/* a windscreen outline is drawn in the front view [z, h] and laid onto the nose where the upper surface reaches height h at z
+   (as the app does); these give that point's d, so it can be shown and dragged in the plan and side views too */
+const yAt=(d,z)=>Mdl.topAt(Mdl.prof(LEN/2-d,LEN,true,false),z,0);
+let PJ=new Map();
+function dFor(z,h){let lo=.3,hi=LN;if(yAt(hi,z)<h||yAt(lo,z)>h)return null;for(let k=0;k<26;k++){const m=(lo+hi)/2;if(yAt(m,z)<h)lo=m;else hi=m;}return hi;}
+function proj(q){const k=q[0]+','+q[1];let d=PJ.get(k);if(d===undefined){d=Mdl?dFor(Math.abs(q[0]),q[1]):null;PJ.set(k,d);}return d;}
 const roof=d=>tabv(D.TAB_T,d);
 function tabv(T,d){if(d<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(d<=T[i][0]){const [d0,v0]=T[i-1],[d1,v1]=T[i];return v0+(v1-v0)*(d-d0)/((d1-d0)||1);}return T[T.length-1][1];}
 /* the polylines of an item: arrays of point refs {arr, i} with their view coordinates */
 function polys(it){if(it.kind==='panes')return D[it.key].map(P=>P);return [D[it.key]];}
 function toView(it,q,view){const k=it.kind;
+ if(it.o.surf&&view!=='front'){const d=proj(q);return d===null?null:view==='plan'?[d,q[0]]:[d,q[1]];}
  if(k==='top'||k==='under'||k==='shoulder'||k==='side')return [q[0],q[1]];
  if(k==='canopy')return [q[0],roof(q[0])+q[1]];
  if(k==='width'||k==='plan'||k==='panes')return [q[0],q[1]];
@@ -112,6 +119,7 @@ function toView(it,q,view){const k=it.kind;
  const [d,z,h]=k==='c3zh'?[q[0],q[1],q[2]]:[q[0],q[2],q[1]];
  return view==='side'?[d,h]:view==='plan'?[d,z]:[z,h];}
 function fromView(it,q,view,x,y){const k=it.kind;
+ if(it.o.surf&&view!=='front'){if(view==='plan'){const z=it.o.mirror?Math.abs(y):y;q[0]=z;q[1]=r4(yAt(Math.max(.3,Math.min(LN,x)),z));}else q[1]=y;return;}
  if(k==='canopy'){q[0]=x;q[1]=Math.max(0,y-roof(x));return;}
  if(k==='c3zh'||k==='c3hz'){const iz=k==='c3zh'?1:2,ih=k==='c3zh'?2:1;if(view==='side'){q[0]=x;q[ih]=y;}else if(view==='plan'){q[0]=x;q[iz]=y;}else{q[iz]=x;q[ih]=y;}return;}
  q[0]=x;q[1]=y;}
@@ -125,7 +133,7 @@ function setFam(k){fam=k;let d=PRISTINE[k],dr=false;try{const j=localStorage.get
  rebuild(true);secD=Math.min(LN,Math.max(0,LN*.45));$('#secD').max=String(LN);$('#secD').value=String(secD);
  $('#draft').classList.toggle('on',dr);listCurves();showPt();for(const v of Object.values(V))v.fit();loadRefs();draw();}
 function snapshot(){undo.push(JSON.stringify(D));if(undo.length>200)undo.shift();redo=[];}
-function changed(){try{localStorage.setItem(LS(fam),JSON.stringify(D));$('#draft').classList.add('on');}catch(_){}rebuildSoon();showPt();draw();}
+function changed(){PJ=new Map();try{localStorage.setItem(LS(fam),JSON.stringify(D));$('#draft').classList.add('on');}catch(_){}rebuildSoon();showPt();draw();}
 function fileText(){const num=v=>{const s=(+v).toFixed(4).replace(/\.?0+$/,'');return s==='-0'||s===''?'0':s;},val=x=>Array.isArray(x)?'['+x.map(val).join(',')+']':num(x);
  return `/* ${HEAD[fam]}: nose shape data for js/trainmodels.js. Edit with editor.html (it saves this file).\n   d = metres back from the nose tip, h = height above the rail, z = half-width (right side). */\n(window.MODELS=window.MODELS||{}).${fam}={\n`+
   Object.entries(D).map(([k,v])=>`"${k}":${val(v)}`).join(',\n')+'\n};\n';}
@@ -142,7 +150,7 @@ function status(t,err){const s=$('#status');s.textContent=t;s.classList.toggle('
 /* ---------- model rebuild (same builder as the app; the end car, nose forward) ---------- */
 let rbT=0,rbPend=false;
 function rebuild(now){window.MODELS[fam]=D;const F=TRAIN_FAMILIES[fam];LEN=F[1];
- try{spec=F[0]();LN=spec.LN;Mdl=buildModel(spec);const S=Mdl.carLines(LEN,true,false,null),g=Mdl.carGeo(LEN,true,false);lines=S;errMsg='';set3D(S,g);}
+ try{spec=F[0]();LN=spec.LN;Mdl=buildModel(spec);const S=Mdl.carLines(LEN,true,false,null),g=Mdl.carGeo(LEN,true,false);lines=S;errMsg='';PJ=new Map();set3D(S,g);}
  catch(e){errMsg='Model build failed: '+e.message;console.error(e);}
  status(errMsg,!!errMsg);rbT=performance.now();}
 function rebuildSoon(){if(rbPend)return;rbPend=true;const w=Math.max(0,120-(performance.now()-rbT));setTimeout(()=>{rbPend=false;rebuild();draw();},w);}
@@ -151,7 +159,7 @@ function rebuildSoon(){if(rbPend)return;rbPend=true;const w=Math.max(0,120-(perf
 function listCurves(){const box=$('#curves');box.innerHTML='';
  for(const it of items()){const l=document.createElement('label');l.dataset.key=it.key;const c=document.createElement('input');c.type='checkbox';c.checked=!hidden.has(it.key);
   c.onchange=()=>{if(c.checked)hidden.delete(it.key);else hidden.add(it.key);draw();};
-  const sw=document.createElement('i');sw.style.background=it.col;const t=document.createElement('span');t.textContent=it.label;const s=document.createElement('small');s.textContent=KV[it.kind].join('·');
+  const sw=document.createElement('i');sw.style.background=it.col;const t=document.createElement('span');t.textContent=it.label;const s=document.createElement('small');s.textContent=it.views.join('·');
   l.append(c,sw,t,s);if(sel&&sel.key===it.key)l.classList.add('sel');box.appendChild(l);}}
 function showPt(){const box=$('#pt');box.innerHTML='';$('#del').disabled=!sel;
  for(const l of document.querySelectorAll('#curves label'))l.classList.toggle('sel',!!sel&&l.dataset.key===sel.key);
@@ -212,10 +220,10 @@ class View{constructor(el){this.el=el;this.v=el.dataset.v;this.cv=el.querySelect
   cv.addEventListener('dblclick',e=>{const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,s=this.hitSeg(px,py);if(!s)return;
    const it=items().find(x=>x.key===s.key),arr=polyArr(s),a=arr[s.i],b=arr[(s.i+1)%arr.length],q=a.map((v,j)=>r4(v+(b[j]-v)*s.t));snapshot();arr.splice(s.i+1,0,q);sel={key:s.key,p:s.p,i:s.i+1};changed();});}
  /* points of every visible editable curve shown in this view, nearest within 9 px (the selected curve wins ties) */
- hit(px,py){let best=null,bd=81;for(const it of items()){if(hidden.has(it.key)||!KV[it.kind].includes(this.v))continue;
-   polys(it).forEach((arr,p)=>arr.forEach((q,i)=>{const [x,y]=toView(it,q,this.v),d2=(this.sx(x)-px)**2+(this.sy(y)-py)**2-(sel&&sel.key===it.key?20:0);if(d2<bd){bd=d2;best={key:it.key,p:it.kind==='panes'?p:undefined,i};}}));}return best;}
- hitSeg(px,py){let best=null,bd=64;for(const it of items()){if(hidden.has(it.key)||!KV[it.kind].includes(this.v))continue;
-   polys(it).forEach((arr,p)=>{const n=arr.length,closed=it.kind==='panes'||it.o.closed;for(let i=0;i<(closed?n:n-1);i++){const A=toView(it,arr[i],this.v),B=toView(it,arr[(i+1)%n],this.v);
+ hit(px,py){let best=null,bd=81;for(const it of items()){if(hidden.has(it.key)||!it.views.includes(this.v))continue;
+   polys(it).forEach((arr,p)=>arr.forEach((q,i)=>{const vq=toView(it,q,this.v);if(!vq)return;const [x,y]=vq,d2=(this.sx(x)-px)**2+(this.sy(y)-py)**2-(sel&&sel.key===it.key?20:0);if(d2<bd){bd=d2;best={key:it.key,p:it.kind==='panes'?p:undefined,i};}}));}return best;}
+ hitSeg(px,py){let best=null,bd=64;for(const it of items()){if(hidden.has(it.key)||!it.views.includes(this.v))continue;
+   polys(it).forEach((arr,p)=>{const n=arr.length,closed=it.kind==='panes'||it.o.closed;for(let i=0;i<(closed?n:n-1);i++){const A=toView(it,arr[i],this.v),B=toView(it,arr[(i+1)%n],this.v);if(!A||!B)continue;
      const ax=this.sx(A[0]),ay=this.sy(A[1]),bx=this.sx(B[0]),by=this.sy(B[1]),L=(bx-ax)**2+(by-ay)**2;if(!L)continue;const t=Math.max(0,Math.min(1,((px-ax)*(bx-ax)+(py-ay)*(by-ay))/L));
      const d2=(ax+(bx-ax)*t-px)**2+(ay+(by-ay)*t-py)**2;if(d2<bd&&t>.02&&t<.98){bd=d2;best={key:it.key,p:it.kind==='panes'?p:undefined,i,t};}}});}return best;}
  draw(){const cv=this.cv,r=this.el.getBoundingClientRect(),dpr=devicePixelRatio||1;this.W=r.width;this.H=r.height;
@@ -243,12 +251,12 @@ class View{constructor(el){this.el=el;this.v=el.dataset.v;this.cv=el.querySelect
     g.fillStyle='#fff';g.fillText(`section at d ${secD.toFixed(2)} m`,8,this.H-18);}
    else{g.strokeStyle='rgba(255,255,255,.6)';g.setLineDash([4,4]);g.beginPath();g.moveTo(this.sx(secD),0);g.lineTo(this.sx(secD),this.H);g.stroke();g.setLineDash([]);}}
   /* editable curves */
-  for(const it of items().sort((a,b)=>(b.kind==='canopy')-(a.kind==='canopy'))){if(hidden.has(it.key)||!KV[it.kind].includes(this.v))continue;const S=sel&&sel.key===it.key;
+  for(const it of items().sort((a,b)=>(b.kind==='canopy')-(a.kind==='canopy'))){if(hidden.has(it.key)||!it.views.includes(this.v))continue;const S=sel&&sel.key===it.key;
    polys(it).forEach((arr,p)=>{const closed=it.kind==='panes'||it.o.closed,pts=arr.map(q=>toView(it,q,this.v));
-    const lp=it.kind==='canopy'?(()=>{const o=[],a=arr[0][0],b=arr[arr.length-1][0];for(let k=0;k<=120;k++){const d=a+(b-a)*k/120;o.push([d,roof(d)+tabv(arr,d)]);}return o;})():pts;
-    const line=(m,dash)=>{g.setLineDash(dash?[5,4]:[]);g.beginPath();lp.forEach(([x,y],k)=>{const X=this.sx(m&&this.v==='front'?-x:x),Y=this.sy(m&&this.v==='plan'?-y:y);k?g.lineTo(X,Y):g.moveTo(X,Y);});if(closed)g.closePath();g.stroke();};
+    const lp=it.o.surf&&this.v!=='front'?(()=>{const o=[],n=arr.length,cl=closed;for(let i=0;i<(cl?n:n-1);i++){const a=arr[i],b=arr[(i+1)%n];for(let k=0;k<6;k++)o.push(toView(it,[a[0]+(b[0]-a[0])*k/6,a[1]+(b[1]-a[1])*k/6],this.v));}if(!cl)o.push(toView(it,arr[n-1],this.v));return o;})():it.kind==='canopy'?(()=>{const o=[],a=arr[0][0],b=arr[arr.length-1][0];for(let k=0;k<=120;k++){const d=a+(b-a)*k/120;o.push([d,roof(d)+tabv(arr,d)]);}return o;})():pts;
+    const line=(m,dash)=>{g.setLineDash(dash?[5,4]:[]);g.beginPath();let on=false;lp.forEach(q=>{if(!q){on=false;return;}const [x,y]=q,X=this.sx(m&&this.v==='front'?-x:x),Y=this.sy(m&&this.v==='plan'?-y:y);on?g.lineTo(X,Y):g.moveTo(X,Y);on=true;});if(closed&&lp.every(Boolean))g.closePath();g.stroke();};
     g.strokeStyle=it.col;g.lineWidth=S?2.4:1.6;line(false,it.kind==='canopy');if(it.o.mirror||it.kind==='c3zh'||it.kind==='c3hz'){g.lineWidth=1;g.globalAlpha=.5;line(true,true);g.globalAlpha=1;}g.setLineDash([]);
-    pts.forEach(([x,y],i)=>{const on=S&&sel.i===i&&(sel.p===undefined||sel.p===p),X=this.sx(x),Y=this.sy(y);g.fillStyle=on?'#fff':it.col;g.strokeStyle='#000';g.lineWidth=1;g.beginPath();g.arc(X,Y,on?5.5:3.6,0,7);g.fill();g.stroke();});});}
+    pts.forEach((vq,i)=>{if(!vq)return;const [x,y]=vq,on=S&&sel.i===i&&(sel.p===undefined||sel.p===p),X=this.sx(x),Y=this.sy(y);g.fillStyle=on?'#fff':it.col;g.strokeStyle='#000';g.lineWidth=1;g.beginPath();g.arc(X,Y,on?5.5:3.6,0,7);g.fill();g.stroke();});});}
   if(this.mode==='scale'){g.fillStyle='#ffd27a';g.fillText(this.pick.length?'Click the second point':'Click the first point of a known distance',8,this.H-34);for(const [x,y] of this.pick){g.beginPath();g.arc(this.sx(x),this.sy(y),4,0,7);g.fill();}}}}
 const half0=()=>LEN/2-secD;
 const V={};for(const el of document.querySelectorAll('.view[data-v]'))V[el.dataset.v]=new View(el);
