@@ -28,7 +28,7 @@ body{font:14px/1.35 "Chakra Petch","Noto Sans JP",system-ui,sans-serif}
 .lb{position:absolute;left:0;top:0;color:#cfeaff;white-space:nowrap;text-align:center;line-height:1.15;text-shadow:0 0 6px rgba(70,170,255,.9)}.lb b{display:block;font-size:14px;font-weight:600}.lb.hub b{font-size:16px}.tm{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;white-space:nowrap;font-size:12px;line-height:1.2;color:#dff1ff;background:rgba(0,10,20,.6);border:1px solid rgba(120,190,255,.35);border-radius:4px;padding:2px 6px;text-shadow:0 0 4px #000}.tm i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:middle}.tm span{opacity:.7}.lb.tok b{font-size:24px;color:#fff;text-shadow:0 0 10px rgba(255,230,170,.95),0 0 22px rgba(255,200,120,.6)}.lb.tok span{font-size:13px;opacity:.95}.lb span{display:block;font-size:11px;opacity:.75}
 #hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none;flex-wrap:wrap}
 .card{background:rgba(0,8,16,.55);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
-#clockRow{display:flex;align-items:center;gap:10px}
+#timeCard{pointer-events:auto}#clockRow{display:flex;align-items:center;gap:10px;cursor:pointer;border-radius:4px;-webkit-tap-highlight-color:transparent}#clockRow:focus-visible{outline:2px solid var(--acc);outline-offset:3px}#clockRow[aria-expanded=true] #face{filter:drop-shadow(0 0 7px rgba(92,200,255,.95))}#clockLine{display:flex;align-items:center}#spdTag{margin-left:8px;padding:1px 5px;border:1px solid var(--line);border-radius:3px;font-size:12px;font-weight:600;color:#ffd27a;text-shadow:none}#timePop{margin-top:2px}#spdRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:7px}#spdRow .seg button{min-height:32px;padding:0 10px;font-size:13px}
 #face{width:62px;height:62px;flex:none;filter:drop-shadow(0 0 4px rgba(92,200,255,.55))}
 #face .fr{fill:rgba(0,14,26,.7);stroke:rgba(120,200,255,.55);stroke-width:2}#face .fi{fill:none;stroke:rgba(120,200,255,.25);stroke-width:1}
 #face .tk{stroke:#9fdcff;stroke-width:1;opacity:.6}#face .tk.h{stroke:#dff4ff;stroke-width:2.6;opacity:1}
@@ -36,7 +36,7 @@ body{font:14px/1.35 "Chakra Petch","Noto Sans JP",system-ui,sans-serif}
 #face .jr{fill:#5cc8ff;font-size:7.5px;font-weight:800;letter-spacing:.5px}
 #face .hh,#face .mh{stroke:#f2fbff;stroke-linecap:round;filter:drop-shadow(0 0 2px #5cc8ff)}#face .hh{stroke-width:4}#face .mh{stroke-width:2.6}
 #face .sh{stroke:#ff8a3c;stroke-width:1.2;stroke-linecap:round;filter:drop-shadow(0 0 2px #ff8a3c)}#face .hub{fill:#f2fbff}
-#scrub{display:flex;align-items:center;gap:6px;margin-top:7px;pointer-events:auto}
+#scrub{display:flex;align-items:center;gap:6px;margin-top:7px}
 #scrubBar{position:relative;flex:1;min-width:150px;height:26px}
 #scrubCv{position:absolute;inset:0;width:100%;height:100%;border-radius:4px;background:rgba(0,14,26,.6);border:1px solid rgba(120,190,255,.25)}
 #scrubIn{position:absolute;inset:0;width:100%;height:100%;margin:0;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer}
@@ -77,7 +77,7 @@ input[type=range]{width:110px;accent-color:var(--acc)}
 #hud,#ui{transition:opacity .9s ease}body.calm #hud,body.calm #ui,body.calm #scrub{opacity:0;pointer-events:none}body.calm #c{cursor:none}
 #msg{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim);font-size:15px;pointer-events:none;padding:20px;text-align:center}
 @media(max-width:600px){.grp .ico{display:inline-flex}.grp>.seg{display:none;position:absolute;left:0;bottom:calc(100% + 6px);flex-direction:column;z-index:3;background:rgba(0,8,16,.92);min-width:150px}.grp.open>.seg{display:flex}.grp>.seg button{border-right:0;border-bottom:1px solid var(--line);text-align:left}.grp>.seg button:last-child{border-bottom:0}
- #camGrp{order:1}#timeGrp{order:2}#layers{order:3}#fsBtn{order:3}#trainWrap,#obUi,#platUi{order:4}#note{order:5}#trainWrap{flex-basis:100%}#trainSel{max-width:100%;width:100%}
+ #camGrp{order:1}#layers{order:3}#fsBtn{order:3}#trainWrap,#obUi,#platUi{order:4}#note{order:5}#trainWrap{flex-basis:100%}#trainSel{max-width:100%;width:100%}
  #clock{font-size:20px}#face{width:46px;height:46px}#scrubBar{min-width:120px}#hero{font-size:12px}#hero h1{font-size:13px}input[type=range]{width:72px}.seg button{padding:0 9px}label.sl{padding:0 8px;font-size:13px}}
 </style>
 </head>
@@ -85,9 +85,10 @@ input[type=range]{width:110px;accent-color:var(--acc)}
 <canvas id="c" aria-label="Vector-style 3D view of the Sanyo Shinkansen with a 500 series train"></canvas>
 <div id="labels"></div>
 <div id="hud">
-  <div class="card"><div id="clockRow"><svg id="face" viewBox="-60 -60 120 120" aria-hidden="true"><rect x="-56" y="-56" width="112" height="112" rx="22" class="fr"/><rect x="-50" y="-50" width="100" height="100" rx="17" class="fi"/><g id="ticks"></g><g id="nums"></g>
- <text y="-16" class="jr">JR</text><line id="hh" class="hh" x1="0" y1="7" x2="0" y2="-24"/><line id="mh" class="mh" x1="0" y1="9" x2="0" y2="-38"/><line id="sh" class="sh" x1="0" y1="12" x2="0" y2="-40"/><circle r="2.6" class="hub"/></svg><div><div id="clock">--:--:--</div><div class="k" id="cnt"></div><div id="shot"></div></div></div>
-    <div id="scrub"><div id="scrubBar"><canvas id="scrubCv"></canvas><input type="range" id="scrubIn" min="14400" max="100800" step="30" aria-label="Time of day"></div><button id="nowBtn" title="Jump to the present (Japan time)">今 Now</button></div>
+  <div class="card" id="timeCard"><div id="clockRow" role="button" tabindex="0" aria-expanded="false" aria-controls="timePop" title="Time controls"><svg id="face" viewBox="-60 -60 120 120" aria-hidden="true"><rect x="-56" y="-56" width="112" height="112" rx="22" class="fr"/><rect x="-50" y="-50" width="100" height="100" rx="17" class="fi"/><g id="ticks"></g><g id="nums"></g>
+ <text y="-16" class="jr">JR</text><line id="hh" class="hh" x1="0" y1="7" x2="0" y2="-24"/><line id="mh" class="mh" x1="0" y1="9" x2="0" y2="-38"/><line id="sh" class="sh" x1="0" y1="12" x2="0" y2="-40"/><circle r="2.6" class="hub"/></svg><div><div id="clockLine"><span id="clock">--:--:--</span><span id="spdTag" hidden></span></div><div class="k" id="cnt"></div><div id="shot"></div></div></div>
+    <div id="timePop" hidden><div id="scrub"><div id="scrubBar"><canvas id="scrubCv"></canvas><input type="range" id="scrubIn" min="14400" max="100800" step="30" aria-label="Time of day"></div><button id="nowBtn" title="Jump to the present (Japan time)">今 Now</button></div>
+      <div id="spdRow"><span class="k">速度 Speed</span><div class="seg" id="speeds" role="group" aria-label="Time speed"><button data-s="1" class="on">1×</button><button data-s="10">10×</button><button data-s="60">60×</button><button data-s="300">300×</button></div></div></div>
     <div id="legend"><span><i style="background:#ffb347"></i>のぞみ Nozomi</span><span><i style="background:#fff066"></i>ひかり Hikari</span><span><i style="background:#ff6a6a"></i>みずほ Mizuho</span><span><i style="background:#ff5ce0"></i>さくら Sakura</span><span><i style="background:#5cff9a"></i>こだま Kodama</span><span><i style="background:#cfe6ff"></i>500系 500 series</span></div></div>
   <div class="card" id="board" hidden><h1>発車案内 Departures</h1><div class="k" id="boardTitle"></div><table><tbody id="boardRows"></tbody></table></div>
   <div class="card" id="hero"><h1><span id="tJa">こだま · 500系</span> <span class="k" id="tEn" style="font-weight:400">Kodama · 500 series</span></h1><div class="g">
@@ -101,7 +102,6 @@ input[type=range]{width:110px;accent-color:var(--acc)}
   <span id="obUi" class="seg" hidden><button data-v="front" class="on">前面 Cab</button><button data-v="left">左 Left</button><button data-v="right">右 Right</button></span>
   <span class="seg" id="trainWrap"><select id="trainSel" aria-label="Train to follow"></select></span>
   <span id="platUi" class="seg" hidden><select id="plat" aria-label="Station"></select><button id="platSide"></button></span>
-  <div class="grp" id="timeGrp"><button class="ico" aria-label="Time speed" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg><span class="cur"></span></button><div class="seg" id="speeds" role="group" aria-label="Time speed"><button data-s="1" class="on">1×</button><button data-s="10">10×</button><button data-s="60">60×</button><button data-s="300">300×</button></div></div>
   <button id="fsBtn" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <details id="layers" class="pop"><summary>表示 View</summary><div id="layerList"><label class="sl2">グロー Glow <input type="range" id="glow" min="0" max="2" step="0.05" value="1"></label><label><input type="checkbox" id="calm"><span>集中 Distraction-free</span></label><hr></div></details>
       <div id="note"><span id="credit" hidden>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></span> <details id="about"><summary>ⓘ About</summary><span class="body"><span id="src"></span> <span id="procNote">Terrain is procedural and the timetable is an invented sample.</span><span id="liveNote" hidden>The timetable is an invented sample.</span> 500 series pantograph type and position are unverified. Drag to orbit, pinch or scroll to zoom.<br><span id="credFull">Map data © OpenStreetMap contributors.</span></span></details></div>
@@ -1334,7 +1334,13 @@ function updModeUi(){const cur=mode==='cine'?(TOUR.on?'tour':'cine'):mode==='pla
  if(mode!=='plat'&&performance.now()-selT>2000){selT=performance.now();updTrainSel();}
  const lg=ovf>.5;if(lg!==legendShown){legendShown=lg;$('#legend').style.display=lg?'flex':'none';}
  trackMat.uniforms.uMul.value=1-.7*ovf;wireMat.uniforms.uMul.value=1-.92*ovf;patchMat.uniforms.uMul.value=1-ovf;for(const L of Object.values(layerObjs))L.mat.uniforms.uMul.value=1-.4*ovf;for(const m of Object.values(LTM.mats))m.uniforms.uMul.value=1-.4*ovf;}
-$('#timeGrp .cur').textContent='1×';$('#speeds').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;speed=+b.dataset.s;$('#timeGrp .cur').textContent=b.textContent;for(const x of document.querySelectorAll('#speeds button'))x.classList.toggle('on',x===b);});
+/* time: tap the clock for the day scrubber, Now and the speed buttons */
+function setSpeed(v){speed=v;for(const x of document.querySelectorAll('#speeds button'))x.classList.toggle('on',+x.dataset.s===v);const tg=$('#spdTag');tg.hidden=v===1;tg.textContent=v+'×';}
+$('#speeds').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setSpeed(+b.dataset.s);});
+function timePop(o){const cr=$('#clockRow');$('#timePop').hidden=!o;cr.setAttribute('aria-expanded',String(o));if(o)requestAnimationFrame(drawScrub);}
+$('#clockRow').addEventListener('click',()=>timePop($('#timePop').hidden));
+$('#clockRow').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();timePop($('#timePop').hidden);}else if(e.key==='Escape')timePop(false);});
+document.addEventListener('pointerdown',e=>{if(!$('#timePop').hidden&&!e.target.closest('#timeCard'))timePop(false);});
 const glow=$('#glow');
 
 function setFocus(tr,keepYaw){if(mode==='orbit')glideFrom=T.clone();PAN.x=PAN.z=0;if(lastHd!==null&&!keepYaw){ORB.yaw-=lastHd;lastHd=null;}FT=tr;
@@ -1412,7 +1418,7 @@ function drawScrub(){const cv=$('#scrubCv'),r=cv.getBoundingClientRect(),W=Math.
 let scrubDrag=false;
 $('#scrubIn').addEventListener('input',e=>{scrubDrag=true;simT=+e.target.value;clearP=true;});
 $('#scrubIn').addEventListener('change',()=>{scrubDrag=false;});
-$('#nowBtn').addEventListener('click',()=>{simT=jstNow();speed=1;clearP=true;$('#timeGrp .cur').textContent='1×';for(const x of document.querySelectorAll('#speeds button'))x.classList.toggle('on',x.dataset.s==='1');});
+$('#nowBtn').addEventListener('click',()=>{simT=jstNow();setSpeed(1);clearP=true;});
 function updClock(){setFace(simT);if(!scrubDrag)$('#scrubIn').value=String(Math.min(100800,Math.max(14400,simT)));$('#nowBtn').classList.toggle('live',Math.abs(simT-jstNow())<90&&speed===1);}
 setInterval(drawScrub,15000);addEventListener('resize',drawScrub);
 const E={clock:$('#clock'),cnt:$('#cnt'),spd:$('#spd'),stat:$('#stat'),next:$('#next'),km:$('#km')};let hudT=0,active=0;
