@@ -102,7 +102,7 @@ function spec500(){const D=MD.s500;return {LN:15,MR:40,NU:2.3,skirt:.32,waist:.4
   loop(2.66,9.2,1.1,.42,cf);
   /* glazing traced from the plan view: [d, z] outlines, z>0 = right-hand side. Note the off-centre frame and unequal rear panes. */
   S.win=1;for(const pane of D.GLASS){const sm=catmull([...pane,pane[0]],-4);let p=null;for(const [d,z] of sm){const q=pt(d,z,.05);if(p)S.add(p,q,cc);p=q;}}S.win=0;
-  for(const arm of[[[4.06,.13],[4.5,.28],[5.02,.38]],[[4.06,.13],[4.6,-.12],[5.02,-.19]]]){let p=null;for(const [d,z] of arm){const q=pt(d,z,.09);if(p)S.add(p,q,mul(HB,.8));p=q;}}
+  for(const arm of D.WIPERS){let p=null;for(const [d,z] of arm){const q=pt(d,z,.09);if(p)S.add(p,q,mul(HB,.8));p=q;}}
   {let p=null;for(let k=0;k<=10;k++){const q=pt(2.75*k/10,0,.03);if(p)S.add(p,q,mul(HB,1.3));p=q;}}};
  if(nf||nr)nose();}};}
 const M500=buildModel(spec500());
@@ -167,7 +167,7 @@ function specN700(liv){const D=MD.n700;return {LN:10.7,KH:57,sub:4,NU:4,skirt:.2
   const hr=z=>{const hs=[];for(let i=0;i<D.WIN.length;i++){const [z0,h0]=D.WIN[i],[z1,h1]=D.WIN[(i+1)%D.WIN.length];if((z-z0)*(z-z1)<=0&&z0!==z1)hs.push(h0+(z-z0)/(z1-z0)*(h1-h0));}return [Math.min(...hs),Math.max(...hs)];};
   for(const zp of[-.46,.46]){const [h0,h1]=hr(zp),o=[];for(let k=0;k<=10;k++){const h=h0+(h1-h0)*k/10,d=dFor(zp,h,2.2,8.5);o.push(d===null?null:onS(d,zp,.05));}poly(o,mul(HC,1.7));}S.win=0;
   {const o=[];for(let k=0;k<=24;k++){const z=-.8+1.6*k/24,h=hr(Math.max(-.77,Math.min(.77,z)))[1]+.05,d=dFor(z,h,2.2,9);o.push(d===null?null:onS(d,z,.06));}poly(o,mul(HB,1.6));}
-  poly([[-.3,2.47],[-.1,2.62],[.06,2.8]].map(([z,h])=>{const d=dFor(z,h,2.2,8);return d===null?null:onS(d,z,.07);}),mul(HB,.8));
+  poly(D.WIPER.map(([z,h])=>{const d=dFor(z,h,2.2,8);return d===null?null:onS(d,z,.07);}),mul(HB,.8));
   {let p=null;for(let k=0;k<=12;k++){const q=onS(2.2*k/12,0,.02);if(p)S.add(p,q,mul(HB,1.1));p=q;}}}};}
 const M700N=buildModel(specN700('noz')),M700K=buildModel(specN700('kyu')),M700KAM=buildModel(specN700('kam'));
 /* E5 series (Hayabusa, Yamabiko, Nasuno; the H5 on Hokkaido trains is the same shape). Fitted to a JR East design drawing of the
