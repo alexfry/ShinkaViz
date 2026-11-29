@@ -2,7 +2,7 @@
    data/models/<family>.js as window.MODELS.<family>; editor.html edits it. Used by index.html and editor.html (needs three.js).
    Add ?draft to the app's URL to build from the editor's unsaved working copies (kept in this browser's localStorage). */
 const MD=window.MODELS=window.MODELS||{};
-try{if(/[?&]draft\b/.test(location.search))for(const k in MD){const j=localStorage.getItem('shinkaviz.model.'+k);if(j)MD[k]=JSON.parse(j);}}catch(_){}
+try{if(/[?&]draft\b/.test(location.search))for(const k in MD){const j=localStorage.getItem('shinkaviz.model.'+k);if(j)MD[k]={...MD[k],...JSON.parse(j)};}}catch(_){}
 class Seg{constructor(){this.p=[];this.c=[];this.w=[];this.win=0;}
  add(a,b,c){this.p.push(a[0],a[1],a[2],b[0],b[1],b[2]);this.c.push(c[0],c[1],c[2],c[0],c[1],c[2]);this.w.push(this.win,this.win);}
  add2(a,b,c,d){this.p.push(a[0],a[1],a[2],b[0],b[1],b[2]);this.c.push(c[0],c[1],c[2],d[0],d[1],d[2]);this.w.push(this.win,this.win);}

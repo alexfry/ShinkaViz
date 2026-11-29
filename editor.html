@@ -150,7 +150,7 @@ const isTab=it=>['top','canopy','under','shoulder','width'].includes(it.kind);
 const r4=v=>Math.round(v*1e4)/1e4;
 
 /* ---------- load / save ---------- */
-function setFam(k){fam=k;let d=PRISTINE[k],dr=false;try{const j=localStorage.getItem(LS(k));if(j){d=JSON.parse(j);dr=true;}}catch(_){}
+function setFam(k){fam=k;let d=PRISTINE[k],dr=false;try{const j=localStorage.getItem(LS(k));if(j){d={...PRISTINE[k],...JSON.parse(j)};dr=true;}}catch(_){}   /* a draft made before a layer existed gets that layer from the file */
  D=JSON.parse(JSON.stringify(d));undo=[];redo=[];sel=null;hidden=new Set();
  $('#fname').textContent=`data/models/${k}.js`;$('#fam').value=k;try{localStorage.setItem('shinkaviz.editor.fam',k);}catch(_){}
  rebuild(true);secD=Math.min(LN,Math.max(0,LN*.45));$('#secD').max=String(LN);$('#secD').value=String(secD);
