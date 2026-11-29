@@ -19,6 +19,8 @@ button{cursor:pointer}button:hover{border-color:var(--acc)}button.on{background:
 #curves{display:grid;gap:1px}
 #curves label{display:flex;align-items:center;gap:7px;padding:3px 4px;border-radius:4px;cursor:pointer}#curves label:hover,#curves label.sel{background:rgba(92,200,255,.12)}
 #curves .sym{padding:0 5px;font-size:12px;line-height:18px;border-color:transparent;background:none;color:var(--dim)}#curves .sym.on{color:#ffd27a;border-color:rgba(255,210,122,.4)}#curves .sym.fixed{opacity:.35}
+#modes button{flex:1}#props{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;margin-top:8px}#props input[type=number],#props input[type=text]{width:100%}#props .full{grid-column:1/3}#props label{display:flex;gap:5px;align-items:center}
+input[type=text]{font:inherit;color:var(--ink);background:rgba(0,20,36,.9);border:1px solid var(--line);border-radius:4px;padding:4px 7px}
 #curves i{width:14px;height:3px;border-radius:2px;flex:none}#curves small{color:var(--dim);margin-left:auto;font-size:11px}
 #pt{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center}#pt input{width:100%}
 #status{font-size:12px;color:var(--dim);white-space:pre-wrap}#status.err{color:#ff8a7a}
@@ -38,16 +40,18 @@ button{cursor:pointer}button:hover{border-color:var(--acc)}button.on{background:
 <div id="app">
  <aside id="side">
   <div><h1>Nose shape editor</h1><div class="hint">ShinkaViz · edits <code id="fname">data/models/…</code></div></div>
-  <div class="row"><select id="fam" aria-label="Train family"></select><span id="draft">● unsaved draft</span></div>
-  <div><h2>Curves <button id="all" style="float:right;padding:0 6px;font-size:11px">all / none</button></h2><div id="curves"></div></div>
-  <div><h2>Selected point</h2><div id="pt"><span class="k">none</span></div>
-   <div class="row" style="margin-top:6px"><button id="del" disabled>Delete point</button></div></div>
+  <div class="row"><select id="fam" aria-label="Train family"></select><select id="liv" aria-label="Livery" title="Livery: shows that livery's details" hidden></select><span id="draft">● unsaved draft</span></div>
+  <div class="row" id="modes"><button data-m="shape" class="on" title="Profile tables and the creases that make the surface">Shape</button><button data-m="detail" title="Livery, doors, windows, glazing, lamps and other lines laid onto the surface">Details</button></div>
+  <div><h2>Layers <button id="all" style="float:right;padding:0 6px;font-size:11px">all / none</button></h2><div id="curves"></div>
+   <div class="row" style="margin-top:6px"><select id="add" hidden><option value="">+ Add detail…</option><option value="stripe">Stripe (along the car)</option><option value="ring">Roof line (round the section)</option><option value="openings">Windows (a run of openings)</option><option value="rects">Doors (openings)</option><option value="line:side">Line, side view</option><option value="line:plan">Line, plan view (on top)</option><option value="line:front">Line, front view (nose cap)</option><option value="line:top">Line, front view laid on the top</option><option value="ellipse:front">Ellipse, front view</option><option value="ellipse:plan">Ellipse, plan view</option><option value="ellipse:top">Ellipse, front view laid on the top</option><option value="loop">Canopy teardrop (plan)</option></select></div></div>
+  <div><h2>Selected</h2><div id="pt"><span class="k">none</span></div>
+   <div class="row" style="margin-top:6px"><button id="del" disabled>Delete point</button><button id="dup" hidden>Duplicate layer</button><button id="dell" hidden>Delete layer</button></div><div id="props"></div></div>
   <div><h2>Section</h2><div class="row"><span class="k">d</span><input type="range" id="secD" min="0" max="10" step="0.01" style="flex:1"><span id="secV" class="k"></span></div>
    <div class="hint">Shown as the cross-section in the front view and a marker in the side and plan views (drag the marker).</div></div>
   <div><h2>File</h2><div class="row"><button id="undo" title="Ctrl+Z">Undo</button><button id="redo" title="Ctrl+Shift+Z">Redo</button><button id="revert">Revert</button></div>
    <div class="row" style="margin-top:6px"><button id="save">Save file…</button><button id="copy">Copy</button><a id="open" href="index.html?draft" target="_blank" style="color:var(--acc)">Open app with drafts ↗</a></div>
    <div id="status"></div></div>
-  <div class="hint"><b>Drag</b> a point to move it. <b>Double-click</b> a line to add a point; <b>Delete</b> removes the selected one. <b>⇋</b> beside a layer: lit, its points move in mirrored pairs; dim, the layer is symmetric already (one side is stored and mirrored).
+  <div class="hint"><b>Shape</b> mode edits the surface; <b>Details</b> mode the lines laid onto it (livery, doors, windows, glazing, lamps), with <b>+ Add detail</b> for new ones; click a layer's name for its settings. <b>Drag</b> a point to move it. <b>Double-click</b> a line to add a point; <b>Delete</b> removes the selected one. <b>⇋</b> beside a layer: lit, its points move in mirrored pairs; dim, the layer is symmetric already (one side is stored and mirrored).
    <b>Drag empty space</b> to pan, <b>wheel</b> to zoom. <b>Image…</b> loads a reference drawing into a view. <b>Align</b>: click to drop a pin on a point
    you can line up (the nose tip, the rail), drag the pin onto its place, then drag anywhere else to scale the drawing around the
    pin (hold Shift for fine control). Edits autosave as a draft in this browser;
@@ -78,16 +82,16 @@ const $=s=>document.querySelector(s);
    shown in all three views; panes: a list of closed plan outlines. mirror: also drawn on the other side; closed: a loop. */
 const TABS=[['TAB_T','top','Roof line (nose top)'],['TAB_C','canopy','Cab canopy rise'],['TAB_B','under','Underside'],['TAB_W','width','Half-width']];
 const SCHEMA={
- s500:{name:'500 series',items:[...TABS,['GLASS','panes','Cab glazing (plan)',{asym:1}],['WIPERS','panes','Wiper arms (plan)',{open:1,asym:1}]]},
+ s500:{name:'500 series',items:[...TABS,['GLASS','panes','Cab glazing (plan)',{asym:1,d:1}],['WIPERS','panes','Wiper arms (plan)',{open:1,asym:1,d:1}]]},
  n700:{name:'N700 family',items:[...TABS,['HW','shoulder','Widest-point height'],['A1','c3zh','Wing crease A1'],['A2','c3zh','Wing crease A2'],['B','c3zh','Cab hump base B'],
   ['C','c3zh','Outer side crease C'],['LCR','c3zh','Crease over headlights L'],['LL','c3zh','Headlight / shoulder line'],['CY','c3zh','Accent line'],
-  ['WIN','front','Windscreen',{closed:1,surf:1}],['CONE','front','Nose cone outline',{mirror:1}],['LIN','front','Headlight arc',{mirror:1}],['WIPER','front','Windscreen wiper',{surf:1,asym:1}],['LAMP','side','Headlight slot',{closed:1}]]},
- e5:{name:'E5 / H5',items:[...TABS,['SWEEP','side','Pink stripe sweep'],['GLASS','plan','Windscreen (plan)',{mirror:1}]]},
- e6:{name:'E6',items:[...TABS,['RED','side','Red / silver boundary'],['ARROW','side','Silver arrow'],['FLASH','side','Red flash'],['GLASS','plan','Windscreen (plan)',{mirror:1}]]},
- e8:{name:'E8',items:[...TABS,['PURPLE','side','Purple / yellow boundary'],['YELLOW','side','Yellow band lower edge'],['GLASS','plan','Windscreen (plan)',{mirror:1}]]},
- e7:{name:'E7 / W7',items:[...TABS,['CU','c3hz','Upper copper band (section crease)'],['WIN','front','Windscreen',{mirror:1,surf:1}],['VFOOT','front','Copper V foot',{mirror:1}],
-  ['LBAND','side','Lower copper band'],['LAMP','side','Headlight slit',{closed:1}]]},
- r700:{name:'700 series',items:[...TABS,['COWL','side','Cab cowl edge'],['SKIRT','side','Grey skirt line'],['WIN','front','Windscreen',{mirror:1,surf:1}]]}};
+  ['WIN','front','Windscreen',{closed:1,surf:1,d:1}],['CONE','front','Nose cone outline',{mirror:1,d:1}],['LIN','front','Headlight arc',{mirror:1,d:1}],['WIPER','front','Windscreen wiper',{surf:1,asym:1,d:1}],['LAMP','side','Headlight slot',{closed:1,d:1}]]},
+ e5:{name:'E5 / H5',items:[...TABS,['SWEEP','side','Pink stripe sweep',{d:1}],['GLASS','plan','Windscreen (plan)',{mirror:1,d:1}]]},
+ e6:{name:'E6',items:[...TABS,['RED','side','Red / silver boundary',{d:1}],['ARROW','side','Silver arrow',{d:1}],['FLASH','side','Red flash',{d:1}],['GLASS','plan','Windscreen (plan)',{mirror:1,d:1}]]},
+ e8:{name:'E8',items:[...TABS,['PURPLE','side','Purple / yellow boundary',{d:1}],['YELLOW','side','Yellow band lower edge',{d:1}],['GLASS','plan','Windscreen (plan)',{mirror:1,d:1}]]},
+ e7:{name:'E7 / W7',items:[...TABS,['CU','c3hz','Upper copper band (section crease)'],['WIN','front','Windscreen',{mirror:1,surf:1,d:1}],['VFOOT','front','Copper V foot',{mirror:1,d:1}],
+  ['LBAND','side','Lower copper band',{d:1}],['LAMP','side','Headlight slit',{closed:1,d:1}]]},
+ r700:{name:'700 series',items:[...TABS,['COWL','side','Cab cowl edge',{d:1}],['SKIRT','side','Grey skirt line',{d:1}],['WIN','front','Windscreen',{mirror:1,surf:1,d:1}]]}};
 const HEAD={s500:'500 series (JR West V-set end car)',n700:'N700 family (N700A Nozomi, 7000/8000 Sakura/Kodama, N700S Kamome)',e5:'E5 / H5 (Hayabusa, Yamabiko, Nasuno)',
  e6:'E6 (Komachi)',e8:'E8 (Tsubasa)',e7:'E7 / W7 (Hokuriku and Joetsu)',r700:'700 series Rail Star (Sanyo Kodama)'};
 const PAL=['#ffb347','#5cff9a','#ff6a8a','#5cc8ff','#ffe066','#c38bff','#ff8a3c','#7affea','#ff5ce0','#9fdcff','#b6ff5c','#ffa0a0','#a0b4ff','#ffd27a'];
@@ -101,7 +105,20 @@ let fam=null,D=null,spec=null,Mdl=null,LN=10,LEN=27,lines=null,errMsg='',sel=nul
 for(const k of Object.keys(SCHEMA)){const o=document.createElement('option');o.value=k;o.textContent=SCHEMA[k].name;$('#fam').appendChild(o);}
 
 /* ---------- data access ---------- */
-function items(){return SCHEMA[fam].items.map(([key,kind,label,o],i)=>({key,kind,label,o:o||{},col:PAL[i%PAL.length],views:o&&o.surf?['front','plan','side']:KV[kind]})).filter(it=>D[it.key]);}
+/* the layers shown in the current mode: Shape (tables, creases) or Details (named detail curves, then the DETAILS list) */
+let MODE='shape',LIV=null;
+const LIVN={noz:'Nozomi (N700A)',kyu:'Kyushu (Sakura, Mizuho)',kam:'Kamome (N700S 8000)',e5:'E5',h5:'H5'};
+function items(){const out=[];SCHEMA[fam].items.forEach(([key,kind,label,o],i)=>{o=o||{};if(!D[key]||!!o.d!==(MODE==='detail'))return;
+  out.push({key,kind,label,o,col:PAL[i%PAL.length],views:o.surf?['front','plan','side']:KV[kind],get:()=>D[key],set:v=>{D[key]=v;}});});
+ if(MODE==='detail')(D.DETAILS||[]).forEach((L,i)=>{if(!L.liv||!LIV||L.liv.includes(LIV))out.push(detItem(L,i));});return out;}
+const itemOf=key=>items().find(x=>x.key===key);
+/* a DETAILS entry as an editor layer: lines reuse the point machinery; the rest have their own handles (detail handles below) */
+const DVIEWS={stripe:['side'],ring:['front'],rects:['side'],openings:['side'],loop:['plan']};
+function detItem(L,i){const base={key:'DET'+i,label:L.name||L.type,col:cssCol(L.col),det:L,o:{}};
+ if(L.type==='line'){const kind=L.view==='side'?'side':L.view==='plan'?'plan':'front';
+  return {...base,kind,o:{mirror:!!L.mirror,closed:!!L.closed,surf:L.view==='top',symk:'DET:'+L.name},views:L.view==='top'?['front','plan','side']:KV[kind],get:()=>L.pts,set:v=>{L.pts=v;}};}
+ return {...base,kind:'d_'+L.type,views:L.type==='ellipse'?(L.view==='top'?['front','plan']:[L.view]):DVIEWS[L.type]};}
+function cssCol(c){if(!c)return '#9fdcff';const m=Math.max(c[0],c[1],c[2],.01);return `rgb(${c[0]/m*235|0},${c[1]/m*235|0},${c[2]/m*235|0})`;}
 /* a windscreen outline is drawn in the front view [z, h] and laid onto the nose where the upper surface reaches height h at z
    (as the app does); these give that point's d, so it can be shown and dragged in the plan and side views too */
 const yAt=(d,z)=>Mdl.topAt(Mdl.prof(LEN/2-d,LEN,true,false),z,0);
@@ -111,7 +128,7 @@ function proj(q){const k=q[0]+','+q[1];let d=PJ.get(k);if(d===undefined){d=Mdl?d
 const roof=d=>tabv(D.TAB_T,d);
 function tabv(T,d){if(d<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(d<=T[i][0]){const [d0,v0]=T[i-1],[d1,v1]=T[i];return v0+(v1-v0)*(d-d0)/((d1-d0)||1);}return T[T.length-1][1];}
 /* the polylines of an item: arrays of point refs {arr, i} with their view coordinates */
-function polys(it){if(it.kind==='panes')return D[it.key].map(P=>P);return [D[it.key]];}
+function polys(it){if(!it.get)return [];if(it.kind==='panes')return it.get().map(P=>P);return [it.get()];}
 function toView(it,q,view){const k=it.kind;
  if(it.o.surf&&view!=='front'){const d=proj(q);return d===null?null:view==='plan'?[d,q[0]]:[d,q[1]];}
  if(k==='top'||k==='under'||k==='shoulder'||k==='side')return [q[0],q[1]];
@@ -132,48 +149,49 @@ const isClosed=it=>(it.kind==='panes'&&!it.o.open)||!!it.o.closed;
 const symCap=it=>['front','plan','panes'].includes(it.kind)&&!it.o.mirror;
 const zi=it=>it.kind==='front'?0:1;
 let SYM={};try{SYM=JSON.parse(localStorage.getItem('shinkaviz.editor.sym')||'{}');}catch(_){}
-const symOn=it=>symCap(it)&&(SYM[fam+'.'+it.key]??!it.o.asym);
+const symOn=it=>symCap(it)&&(SYM[fam+'.'+(it.o.symk||it.key)]??!it.o.asym);
 function mateOf(it,q){if(!symOn(it))return null;const z=zi(it);if(Math.abs(q[z])<.004)return q;let best=null,bd=.06;
  for(const arr of polys(it))for(const r of arr){if(r===q)continue;const dd=Math.hypot(...r.map((v,j)=>j===z?v+q[z]:v-q[j]));if(dd<bd){bd=dd;best=r;}}return best;}
 function mirrorInto(it,q,m){const z=zi(it);if(m===q){q[z]=0;return;}for(let j=0;j<q.length;j++)m[j]=j===z?-q[j]:q[j];}
 function locate(it,r){const P=polys(it);for(let p=0;p<P.length;p++){const i=P[p].indexOf(r);if(i>=0)return {arr:P[p],i,p};}return null;}
 /* rebuild an outline exactly symmetric from its right-hand side (z >= 0) */
 function symmetrize(it){const z=zi(it),flip=q=>q.map((v,j)=>j===z?-v:v);
- if(it.kind==='panes'){const P=D[it.key],keep=P.filter(pn=>pn.reduce((a,q)=>a+q[z],0)>=0);D[it.key]=[...keep,...keep.map(pn=>pn.map(flip).reverse())];return true;}
- const A=D[it.key],n=A.length,closed=isClosed(it);if(!closed)return false;
+ if(it.kind==='panes'){const P=it.get(),keep=P.filter(pn=>pn.reduce((a,q)=>a+q[z],0)>=0);it.set([...keep,...keep.map(pn=>pn.map(flip).reverse())]);return true;}
+ const A=it.get(),n=A.length,closed=isClosed(it);if(!closed)return false;
  let best=null;for(let i=0;i<n;i++){if(A[i][z]<0||A[(i-1+n)%n][z]>=0)continue;let j=i,run=[];while(A[j%n][z]>=0&&run.length<n){run.push(A[j%n]);j++;}if(!best||run.length>best.run.length)best={i,run,end:j%n};}
  if(!best||best.run.length===n)return false;
  const cross=(a,b)=>{const t=a[z]/((a[z]-b[z])||1);return a.map((v,j)=>j===z?0:r4(v+(b[j]-v)*t));};
  const c0=cross(best.run[0],A[(best.i-1+n)%n]),c1=cross(best.run[best.run.length-1],A[best.end]);
- const R=best.run.filter(q=>q[z]>.004);D[it.key]=[c0,...R.map(q=>q.slice()),c1,...R.slice().reverse().map(flip)];return true;}
+ const R=best.run.filter(q=>q[z]>.004);it.set([c0,...R.map(q=>q.slice()),c1,...R.slice().reverse().map(flip)]);return true;}
 const isTab=it=>['top','canopy','under','shoulder','width'].includes(it.kind);
 const r4=v=>Math.round(v*1e4)/1e4;
 
 /* ---------- load / save ---------- */
-function setFam(k){fam=k;let d=PRISTINE[k],dr=false;try{const j=localStorage.getItem(LS(k));if(j){d={...PRISTINE[k],...JSON.parse(j)};dr=true;}}catch(_){}   /* a draft made before a layer existed gets that layer from the file */
+function setFam(k){fam=k;const LV=TRAIN_FAMILIES[k][3];LIV=LV?LV[0]:null;const ls=$('#liv');ls.hidden=!LV;ls.innerHTML='';for(const l of LV||[]){const o=document.createElement('option');o.value=l;o.textContent=LIVN[l]||l;ls.appendChild(o);}let d=PRISTINE[k],dr=false;try{const j=localStorage.getItem(LS(k));if(j){d={...PRISTINE[k],...JSON.parse(j)};dr=true;}}catch(_){}   /* a draft made before a layer existed gets that layer from the file */
  D=JSON.parse(JSON.stringify(d));undo=[];redo=[];sel=null;hidden=new Set();
  $('#fname').textContent=`data/models/${k}.js`;$('#fam').value=k;try{localStorage.setItem('shinkaviz.editor.fam',k);}catch(_){}
  rebuild(true);secD=Math.min(LN,Math.max(0,LN*.45));$('#secD').max=String(LN);$('#secD').value=String(secD);
- $('#draft').classList.toggle('on',dr);listCurves();showPt();for(const v of Object.values(V))v.fit();loadRefs();draw();}
+ $('#draft').classList.toggle('on',dr);listCurves();showPt();for(const v of Object.values(V))v.fit();loadRefs();draw();$('#add').hidden=MODE!=='detail';}
 function snapshot(){undo.push(JSON.stringify(D));if(undo.length>200)undo.shift();redo=[];}
 function changed(){PJ=new Map();try{localStorage.setItem(LS(fam),JSON.stringify(D));$('#draft').classList.add('on');}catch(_){}rebuildSoon();showPt();draw();}
-function fileText(){const num=v=>{const s=(+v).toFixed(4).replace(/\.?0+$/,'');return s==='-0'||s===''?'0':s;},val=x=>Array.isArray(x)?'['+x.map(val).join(',')+']':num(x);
+function fileText(){const num=v=>{const s=(+v).toFixed(4).replace(/\.?0+$/,'');return s==='-0'||s===''?'0':s;},
+  val=x=>Array.isArray(x)?'['+x.map(val).join(',')+']':typeof x==='string'?JSON.stringify(x):typeof x==='boolean'?(x?'1':'0'):x&&typeof x==='object'?'{'+Object.entries(x).map(([k,v])=>JSON.stringify(k)+':'+val(v)).join(',')+'}':num(x);
  return `/* ${HEAD[fam]}: nose shape data for js/trainmodels.js. Edit with editor.html (it saves this file).\n   d = metres back from the nose tip, h = height above the rail, z = half-width (right side). */\n(window.MODELS=window.MODELS||{}).${fam}={\n`+
-  Object.entries(D).map(([k,v])=>`"${k}":${val(v)}`).join(',\n')+'\n};\n';}
+  Object.entries(D).map(([k,v])=>k==='DETAILS'?`"DETAILS":[\n${v.map(val).join(',\n')}\n]`:`"${k}":${val(v)}`).join(',\n')+'\n};\n';}
 $('#save').onclick=async()=>{const txt=fileText();
  try{if(window.showSaveFilePicker){const h=await showSaveFilePicker({suggestedName:fam+'.js',types:[{description:'ShinkaViz model data',accept:{'text/javascript':['.js']}}]});const w=await h.createWritable();await w.write(txt);await w.close();status(`Saved ${h.name}. Commit it as data/models/${fam}.js.`);return;}}
  catch(e){if(e.name==='AbortError')return;}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/javascript'}));a.download=fam+'.js';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);status(`Downloaded ${fam}.js; it replaces data/models/${fam}.js.`);};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(fileText());status('Copied the file contents.');}catch(e){status('Copy failed: '+e.message,true);}};
 $('#revert').onclick=()=>{if(!confirm(`Discard the draft and go back to data/models/${fam}.js as loaded?`))return;try{localStorage.removeItem(LS(fam));}catch(_){}setFam(fam);status('Reverted to the file.');};
-$('#undo').onclick=()=>{if(!undo.length)return;redo.push(JSON.stringify(D));D=JSON.parse(undo.pop());sel=null;changed();};
-$('#redo').onclick=()=>{if(!redo.length)return;undo.push(JSON.stringify(D));D=JSON.parse(redo.pop());sel=null;changed();};
+$('#undo').onclick=()=>{if(!undo.length)return;redo.push(JSON.stringify(D));D=JSON.parse(undo.pop());sel=null;changed();listCurves();};
+$('#redo').onclick=()=>{if(!redo.length)return;undo.push(JSON.stringify(D));D=JSON.parse(redo.pop());sel=null;changed();listCurves();};
 function status(t,err){const s=$('#status');s.textContent=t;s.classList.toggle('err',!!err);}
 
 /* ---------- model rebuild (same builder as the app; the end car, nose forward) ---------- */
 let rbT=0,rbPend=false;
 function rebuild(now){window.MODELS[fam]=D;const F=TRAIN_FAMILIES[fam];LEN=F[1];
- try{spec=F[0]();LN=spec.LN;Mdl=buildModel(spec);const S=Mdl.carLines(LEN,true,false,null),g=Mdl.carGeo(LEN,true,false);lines=S;errMsg='';PJ=new Map();set3D(S,g);}
+ try{spec=F[0](LIV);LN=spec.LN;Mdl=buildModel(spec);const S=Mdl.carLines(LEN,true,false,null),g=Mdl.carGeo(LEN,true,false);lines=S;errMsg='';PJ=new Map();set3D(S,g);}
  catch(e){errMsg='Model build failed: '+e.message;console.error(e);}
  status(errMsg,!!errMsg);rbT=performance.now();}
 function rebuildSoon(){if(rbPend)return;rbPend=true;const w=Math.max(0,120-(performance.now()-rbT));setTimeout(()=>{rbPend=false;rebuild();draw();},w);}
@@ -183,25 +201,31 @@ function listCurves(){const box=$('#curves');box.innerHTML='';
  for(const it of items()){const l=document.createElement('label');l.dataset.key=it.key;const c=document.createElement('input');c.type='checkbox';c.checked=!hidden.has(it.key);
   c.onchange=()=>{if(c.checked)hidden.delete(it.key);else hidden.add(it.key);draw();};
   const sw=document.createElement('i');sw.style.background=it.col;const t=document.createElement('span');t.textContent=it.label;const s=document.createElement('small');s.textContent=it.views.join('·');
-  const sy=document.createElement('button');sy.className='sym';sy.textContent='⇋';
+  const sy=document.createElement('button');sy.className='sym';sy.textContent='⇋';t.style.cursor='pointer';t.onclick=e=>{e.preventDefault();sel={key:it.key};showPt();draw();};
   if(symCap(it)){sy.classList.toggle('on',symOn(it));sy.title=symOn(it)?'Symmetric: points move with their mirror partner (click to edit each side freely)':'Asymmetric: each side edits freely (click to make symmetric)';
-   sy.onclick=e=>{e.preventDefault();const on=!symOn(it);SYM[fam+'.'+it.key]=on;try{localStorage.setItem('shinkaviz.editor.sym',JSON.stringify(SYM));}catch(_){}
+   sy.onclick=e=>{e.preventDefault();const on=!symOn(it);SYM[fam+'.'+(it.o.symk||it.key)]=on;try{localStorage.setItem('shinkaviz.editor.sym',JSON.stringify(SYM));}catch(_){}
     if(on&&confirm(`Make "${it.label}" exactly symmetric now, from its right-hand side?`)){snapshot();if(symmetrize(it)){sel=null;changed();}else status('That outline cannot be mirrored automatically; partners within 6 cm still move together.',true);}listCurves();};}
+  else if(it.det&&!it.det.mirror&&['ellipse','line'].includes(it.det.type)&&it.det.view!=='side'){sy.disabled=true;sy.classList.add('fixed');sy.style.visibility='hidden';}
   else{sy.disabled=true;sy.classList.add('fixed');sy.title='Symmetric by construction: one side is stored and the other is mirrored';}
   l.append(c,sw,t,s,sy);if(sel&&sel.key===it.key)l.classList.add('sel');box.appendChild(l);}}
-function showPt(){const box=$('#pt');box.innerHTML='';$('#del').disabled=!sel;
+function showPt(){const box=$('#pt');box.innerHTML='';const it=sel&&itemOf(sel.key);if(sel&&!it)sel=null;
+ $('#del').disabled=!(sel&&(sel.i!==undefined||(sel.h&&/^c\d/.test(sel.h)&&it.det.type==='openings')));
+ $('#dup').hidden=$('#dell').hidden=!(it&&it.det);showProps(it);
  for(const l of document.querySelectorAll('#curves label'))l.classList.toggle('sel',!!sel&&l.dataset.key===sel.key);
  if(!sel){box.innerHTML='<span class="k">none</span>';return;}
- const it=items().find(x=>x.key===sel.key),arr=polyArr(sel),q=arr[sel.i];if(!q){sel=null;return showPt();}
+ if(sel.i===undefined){const hd=document.createElement('span');hd.className='k';hd.style.gridColumn='1/3';hd.textContent=it.label+(sel.h?' · '+handleName(it,sel.h):'');box.appendChild(hd);return;}
+ const arr=polyArr(sel),q=arr&&arr[sel.i];if(!q){sel=null;return showPt();}
  const names={top:['d','roof h'],canopy:['d','rise'],under:['d','underside h'],shoulder:['d','h'],width:['d','half-width z'],side:['d','h'],plan:['d','z'],panes:['d','z'],front:['z','h'],c3zh:['d','z','h'],c3hz:['d','h','z']}[it.kind];
  const hd=document.createElement('span');hd.className='k';hd.style.gridColumn='1/3';hd.textContent=`${it.label} · point ${sel.i+1} of ${arr.length}`;box.appendChild(hd);
  names.forEach((n,j)=>{const lb=document.createElement('span');lb.className='k';lb.textContent=n;const inp=document.createElement('input');inp.type='number';inp.step='0.005';inp.value=String(r4(q[j]));
   inp.onchange=()=>{const v=parseFloat(inp.value);if(!isFinite(v))return;snapshot();const m=mateOf(it,q);q[j]=v;if(isTab(it))clampTab(arr,sel.i);if(m)mirrorInto(it,q,m);changed();};box.append(lb,inp);});}
-function polyArr(s){const v=D[s.key];return s.p!==undefined?v[s.p]:v;}
+function polyArr(s){const it=itemOf(s.key),v=it&&it.get?it.get():null;return !v?null:s.p!==undefined?v[s.p]:v;}
 /* profile tables stay sorted by d; their first and last points keep their d (nose tip and the end of the nose) */
 function clampTab(arr,i){const n=arr.length;if(i===0||i===n-1)return;arr[i][0]=Math.min(arr[i+1][0]-.005,Math.max(arr[i-1][0]+.005,arr[i][0]));}
 $('#del').onclick=delSel;
-function delSel(){if(!sel)return;const it=items().find(x=>x.key===sel.key),arr=polyArr(sel);if(arr.length<=2||(isTab(it)&&(sel.i===0||sel.i===arr.length-1))){status('Kept: a line needs at least two points, and a table keeps its end points.',true);return;}
+function delSel(){if(!sel)return;const it=itemOf(sel.key);
+ if(sel.h&&it.det&&it.det.type==='openings'){const L=it.det,j=+sel.h.slice(1);if(L.ds.length<2)return;snapshot();L.ds.splice(j,1);sel={key:it.key};changed();return;}
+ if(sel.i===undefined)return;const arr=polyArr(sel);if(arr.length<=2||(isTab(it)&&(sel.i===0||sel.i===arr.length-1))){status('Kept: a line needs at least two points, and a table keeps its end points.',true);return;}
  snapshot();const q=arr[sel.i],m=mateOf(it,q);arr.splice(sel.i,1);if(m&&m!==q){const L=locate(it,m);if(L&&L.arr.length>2)L.arr.splice(L.i,1);}sel=null;changed();}
 $('#secD').oninput=e=>{secD=+e.target.value;draw();};
 
@@ -233,7 +257,7 @@ class View{constructor(el){this.el=el;this.v=el.dataset.v;this.cv=el.querySelect
     if(P&&Math.hypot(this.sx(P[0])-px,this.sy(P[1])-py)<11){drag={t:'pin',px,py,ox:R.ox,oy:R.oy,pin:P.slice()};return;}
     drag={t:'scale',px,py,s:R.s,ox:R.ox,oy:R.oy,d0:P?Math.max(12,Math.hypot(this.sx(P[0])-px,this.sy(P[1])-py)):0,moved:false};return;}
    if(this.v==='side'||this.v==='plan'){if(Math.abs(this.sx(secD)-px)<5){drag={t:'sec'};return;}}
-   const h=this.hit(px,py);if(h){sel=h;snapshot();const it=items().find(x=>x.key===h.key),q=polyArr(h)[h.i];drag={t:'pt',moved:false,mate:mateOf(it,q)};showPt();draw();return;}
+   const h=this.hit(px,py);if(h){sel=h;snapshot();const it=itemOf(h.key);if(h.h){drag={t:'dh',moved:false,st:JSON.parse(JSON.stringify(it.det))};showPt();draw();return;}const q=polyArr(h)[h.i];drag={t:'pt',moved:false,mate:mateOf(it,q)};showPt();draw();return;}
    if(sel){sel=null;showPt();}drag={t:'pan',px,py,ox:this.ox,oy:this.oy};draw();});
   cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
    this.el.querySelector('.coord').textContent=`${VIEWS[this.v][0]} ${this.wx(px).toFixed(3)}  ${VIEWS[this.v][1]} ${this.wy(py).toFixed(3)} m`;
@@ -245,19 +269,21 @@ class View{constructor(el){this.el=el;this.v=el.dataset.v;this.cv=el.querySelect
     let f=Math.hypot(this.sx(P[0])-px,this.sy(P[1])-py)/drag.d0;if(e.shiftKey)f=1+(f-1)*.15;f=Math.max(.02,f);
     R.s=drag.s*f;R.ox=P[0]+(drag.ox-P[0])*f;R.oy=P[1]+(drag.oy-P[1])*f;draw();}
    else if(drag.t==='sec'){secD=Math.max(0,Math.min(LN,this.wx(px)));$('#secD').value=String(secD);draw();}
-   else if(drag.t==='pt'){const it=items().find(x=>x.key===sel.key),arr=polyArr(sel),q=arr[sel.i];let x=r4(this.wx(px)),y=r4(this.wy(py));
+   else if(drag.t==='dh'){const it=itemOf(sel.key);detMove(it,sel.h,this.v,this.wx(px),this.wy(py),drag.st);drag.moved=true;changed();}
+   else if(drag.t==='pt'){const it=itemOf(sel.key),arr=polyArr(sel),q=arr[sel.i];let x=r4(this.wx(px)),y=r4(this.wy(py));
     if(isTab(it)&&(sel.i===0||sel.i===arr.length-1))x=q[0];fromView(it,q,this.v,x,y);if(isTab(it))clampTab(arr,sel.i);if(drag.mate)mirrorInto(it,q,drag.mate);drag.moved=true;changed();}});
-  cv.addEventListener('pointerup',e=>{if(drag&&drag.t==='pt'&&!drag.moved)undo.pop();
+  cv.addEventListener('pointerup',e=>{if(drag&&(drag.t==='pt'||drag.t==='dh')&&!drag.moved)undo.pop();
    if(drag&&drag.t==='scale'&&!drag.moved){const r=cv.getBoundingClientRect();this.ref.pin=[this.wx(e.clientX-r.left),this.wy(e.clientY-r.top)];}
    if(drag&&(drag.t==='pin'||drag.t==='scale'))this.saveRef();drag=null;draw();});
   cv.addEventListener('dblclick',e=>{const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,s=this.hitSeg(px,py);if(!s)return;
-   const it=items().find(x=>x.key===s.key),arr=polyArr(s),a=arr[s.i],b=arr[(s.i+1)%arr.length],q=a.map((v,j)=>r4(v+(b[j]-v)*s.t));snapshot();
+   const it=itemOf(s.key),arr=polyArr(s),a=arr[s.i],b=arr[(s.i+1)%arr.length],q=a.map((v,j)=>r4(v+(b[j]-v)*s.t));snapshot();
    const ma=mateOf(it,a),mb=mateOf(it,b);arr.splice(s.i+1,0,q);
    if(ma&&mb&&!(ma===a&&mb===b)){const A=locate(it,ma),B=locate(it,mb);if(A&&B&&A.arr===B.arr){const L=A.arr,n=L.length,m=q.map((v,j)=>j===zi(it)?-v:v);
      if((A.i+1)%n===B.i)L.splice(A.i+1,0,m);else if((B.i+1)%n===A.i)L.splice(B.i+1,0,m);}}
    const L=locate(it,q);sel={key:s.key,p:it.kind==='panes'?L.p:undefined,i:L.i};changed();});}
  /* points of every visible editable curve shown in this view, nearest within 9 px (the selected curve wins ties) */
  hit(px,py){let best=null,bd=81;for(const it of items()){if(hidden.has(it.key)||!it.views.includes(this.v))continue;
+   if(it.det&&!it.get){for(const H of detHandles(it,this.v)){const d2=(this.sx(H.x)-px)**2+(this.sy(H.y)-py)**2-(sel&&sel.key===it.key?20:0);if(d2<bd){bd=d2;best={key:it.key,h:H.h};}}continue;}
    polys(it).forEach((arr,p)=>arr.forEach((q,i)=>{const vq=toView(it,q,this.v);if(!vq)return;const [x,y]=vq,d2=(this.sx(x)-px)**2+(this.sy(y)-py)**2-(sel&&sel.key===it.key?20:0);if(d2<bd){bd=d2;best={key:it.key,p:it.kind==='panes'?p:undefined,i};}}));}return best;}
  hitSeg(px,py){let best=null,bd=64;for(const it of items()){if(hidden.has(it.key)||!it.views.includes(this.v))continue;
    polys(it).forEach((arr,p)=>{const n=arr.length,closed=isClosed(it);for(let i=0;i<(closed?n:n-1);i++){const A=toView(it,arr[i],this.v),B=toView(it,arr[(i+1)%n],this.v);if(!A||!B)continue;
@@ -289,6 +315,8 @@ class View{constructor(el){this.el=el;this.v=el.dataset.v;this.cv=el.querySelect
    else{g.strokeStyle='rgba(255,255,255,.6)';g.setLineDash([4,4]);g.beginPath();g.moveTo(this.sx(secD),0);g.lineTo(this.sx(secD),this.H);g.stroke();g.setLineDash([]);}}
   /* editable curves */
   for(const it of items().sort((a,b)=>(b.kind==='canopy')-(a.kind==='canopy'))){if(hidden.has(it.key)||!it.views.includes(this.v))continue;const S=sel&&sel.key===it.key;
+   if(it.det&&!it.get){g.strokeStyle=it.col;g.lineWidth=S?2.4:1.4;for(const [pts,dash] of detShapes(it,this.v)){g.setLineDash(dash?[5,4]:[]);g.globalAlpha=dash?.5:1;g.beginPath();let on=false;for(const q of pts){if(!q){on=false;continue;}const X=this.sx(q[0]),Y=this.sy(q[1]);on?g.lineTo(X,Y):g.moveTo(X,Y);on=true;}g.stroke();}g.setLineDash([]);g.globalAlpha=1;
+    for(const H of detHandles(it,this.v)){const on=S&&sel.h===H.h,X=this.sx(H.x),Y=this.sy(H.y);g.fillStyle=on?'#fff':it.col;g.strokeStyle='#000';g.lineWidth=1;g.beginPath();if(H.h[0]==='c'||H.h==='a')g.arc(X,Y,on?5.5:4.2,0,7);else g.rect(X-3.6,Y-3.6,7.2,7.2);g.fill();g.stroke();}continue;}
    polys(it).forEach((arr,p)=>{const closed=isClosed(it),pts=arr.map(q=>toView(it,q,this.v));
     const lp=it.o.surf&&this.v!=='front'?(()=>{const o=[],n=arr.length,cl=closed;for(let i=0;i<(cl?n:n-1);i++){const a=arr[i],b=arr[(i+1)%n];for(let k=0;k<6;k++)o.push(toView(it,[a[0]+(b[0]-a[0])*k/6,a[1]+(b[1]-a[1])*k/6],this.v));}if(!cl)o.push(toView(it,arr[n-1],this.v));return o;})():it.kind==='canopy'?(()=>{const o=[],a=arr[0][0],b=arr[arr.length-1][0];for(let k=0;k<=120;k++){const d=a+(b-a)*k/120;o.push([d,roof(d)+tabv(arr,d)]);}return o;})():pts;
     const line=(m,dash)=>{g.setLineDash(dash?[5,4]:[]);g.beginPath();let on=false;lp.forEach(q=>{if(!q){on=false;return;}const [x,y]=q,X=this.sx(m&&this.v==='front'?-x:x),Y=this.sy(m&&this.v==='plan'?-y:y);on?g.lineTo(X,Y):g.moveTo(X,Y);on=true;});if(closed&&lp.every(Boolean))g.closePath();g.stroke();};
@@ -300,6 +328,70 @@ class View{constructor(el){this.el=el;this.v=el.dataset.v;this.cv=el.querySelect
     if(this.mouse){g.setLineDash([3,4]);g.globalAlpha=.6;g.beginPath();g.moveTo(X,Y);g.lineTo(...this.mouse);g.stroke();g.setLineDash([]);g.globalAlpha=1;}}}
   else if(this.mode==='align'){g.fillStyle='#ffd27a';g.fillText('Load a drawing first (Image…)',8,this.H-34);}}}
 const half0=()=>LEN/2-secD;
+/* ---------- detail handles: what each non-point detail shows in a view, where its handles are, and what dragging one does ---------- */
+function bodyProf(){return Mdl.prof(LEN/2-Math.min(LEN*.5-.5,LN+2),LEN,true,false);}
+function ellPts(L,n=48){const o=[];for(let k=0;k<=n;k++){const t=k/n*Math.PI*2;o.push([L.c[0]+L.r[0]*Math.cos(t),L.c[1]+L.r[1]*Math.sin(t)]);}return o;}
+/* polylines to draw [pts, dashed] in view coordinates */
+function detShapes(it,v){const L=it.det,T=L.type,o=[];
+ if(T==='stripe')o.push([[[L.from||0,L.h],[LEN,L.h]],false]);
+ else if(T==='rects')for(const [d,hw,y0,y1] of L.r)o.push([[[d-hw,y0],[d+hw,y0],[d+hw,y1],[d-hw,y1],[d-hw,y0]],false]);
+ else if(T==='openings')for(const d of L.ds)o.push([[[d-L.hw,L.y0],[d+L.hw,L.y0],[d+L.hw,L.y1],[d-L.hw,L.y1],[d-L.hw,L.y0]],false]);
+ else if(T==='loop'){const n=32,half=[];for(let k=0;k<=n;k++){const u=k/n,f=u<L.peak?Math.sin(Math.PI/2*u/L.peak):Math.cos(Math.PI/2*(u-L.peak)/(1-L.peak));half.push([L.d0+(L.d1-L.d0)*u,L.hw*Math.pow(Math.max(0,f),L.pow||.5)]);}
+  o.push([half,false],[half.map(([d,z])=>[d,-z]),false]);}
+ else if(T==='ring'&&Mdl){const p=bodyProf();for(const [a,dash] of[[L.a,false],...(L.mirror?[[Math.PI-L.a,true]]:[])]){const q=Mdl.sec(a,p,0),q2=Mdl.sec(a,p,.25);o.push([[[q[0],q[1]],[q2[0],q2[1]]],dash]);}}
+ else if(T==='ellipse'){const P=ellPts(L),map=v==='plan'&&L.view==='top'?(q=>{const d=proj(q);return d===null?null:[d,q[0]];}):(q=>q);
+  o.push([P.map(map),false]);if(L.mirror){const z=L.view==='plan'?1:0;o.push([P.map(q=>map(q.map((x,j)=>j===z?-x:x))),true]);}}
+ return o;}
+/* handles [{h, x, y}] in view coordinates */
+function detHandles(it,v){const L=it.det,T=L.type,o=[];
+ if(T==='stripe')o.push({h:'a',x:L.from||0,y:L.h});
+ else if(T==='rects')L.r.forEach(([d,hw,y0,y1],j)=>o.push({h:'c'+j,x:d,y:(y0+y1)/2},{h:'k'+j,x:d+hw,y:y1},{h:'b'+j,x:d-hw,y:y0}));
+ else if(T==='openings'){L.ds.forEach((d,j)=>o.push({h:'c'+j,x:d,y:(L.y0+L.y1)/2}));const d=L.ds[0];o.push({h:'k',x:d+L.hw,y:L.y1},{h:'b',x:d-L.hw,y:L.y0});}
+ else if(T==='loop')o.push({h:'a',x:L.d0,y:0},{h:'e',x:L.d1,y:0},{h:'p',x:L.d0+(L.d1-L.d0)*L.peak,y:L.hw});
+ else if(T==='ring'&&Mdl){const q=Mdl.sec(L.a,bodyProf(),0);o.push({h:'a',x:q[0],y:q[1]});}
+ else if(T==='ellipse'){const c=[L.c[0],L.c[1]],e=[L.c[0]+L.r[0],L.c[1]+L.r[1]];if(v==='plan'&&L.view==='top'){const d=proj(c),d2=proj(e);if(d!==null)o.push({h:'c',x:d,y:c[0]});if(d2!==null)o.push({h:'r',x:d2,y:e[0]});}else o.push({h:'c',x:c[0],y:c[1]},{h:'r',x:e[0],y:e[1]});}
+ return o;}
+function handleName(it,h){const T=it.det&&it.det.type;if(!T)return '';
+ if(T==='rects'||T==='openings')return h[0]==='c'?(T==='openings'?'opening '+(+h.slice(1)+1)+' (drag to move it; Delete removes it)':'move'):h[0]==='k'?'top / width':'bottom / width';
+ return {a:T==='stripe'?'height / start':T==='ring'?'position round the section':'front end',e:'rear end',p:'widest point',c:'centre',r:'size'}[h]||h;}
+function detMove(it,h,v,x,y,st){const L=it.det,T=L.type,j=+h.slice(1);
+ if(T==='stripe'){L.from=r4(Math.max(0,x));L.h=r4(y);}
+ else if(T==='rects'){const R=L.r[j];if(h[0]==='c'){const dy=y-(st.r[j][2]+st.r[j][3])/2;R[0]=r4(x);R[2]=r4(st.r[j][2]+dy);R[3]=r4(st.r[j][3]+dy);}else if(h[0]==='k'){R[1]=r4(Math.max(.02,x-R[0]));R[3]=r4(Math.max(R[2]+.05,y));}else{R[1]=r4(Math.max(.02,R[0]-x));R[2]=r4(Math.min(R[3]-.05,y));}}
+ else if(T==='openings'){if(h[0]==='c'){L.ds[j]=r4(x);const dy=y-(st.y0+st.y1)/2;L.y0=r4(st.y0+dy);L.y1=r4(st.y1+dy);}else if(h==='k'){L.hw=r4(Math.max(.02,x-L.ds[0]));L.y1=r4(Math.max(L.y0+.05,y));}else{L.hw=r4(Math.max(.02,L.ds[0]-x));L.y0=r4(Math.min(L.y1-.05,y));}}
+ else if(T==='loop'){if(h==='a')L.d0=r4(Math.min(L.d1-.1,x));else if(h==='e')L.d1=r4(Math.max(L.d0+.1,x));else{L.peak=r4(Math.min(.95,Math.max(.05,(x-L.d0)/(L.d1-L.d0))));L.hw=r4(Math.max(.02,Math.abs(y)));}}
+ else if(T==='ring'){const p=bodyProf();let best=L.a,bd=1e9;for(let k=0;k<=720;k++){const a=k/720*Math.PI,q=Mdl.sec(a,p,0),dd=(q[0]-x)**2+(q[1]-y)**2;if(dd<bd){bd=dd;best=a;}}L.a=r4(best);}
+ else if(T==='ellipse'){let u=x,w=y;if(v==='plan'&&L.view==='top'){u=y;w=yAt(Math.max(.3,Math.min(LN,x)),Math.abs(y));}
+  if(h==='c'){L.c=[r4(u),r4(w)];}else{L.r=[r4(Math.max(.01,Math.abs(u-L.c[0]))),r4(Math.max(.01,Math.abs(w-L.c[1])))];}}}
+/* the properties panel for a detail layer: name, numbers, flags and colour */
+const PROPS={stripe:['h','from'],ring:['a'],rects:[],openings:['hw','y0','y1'],line:['g'],ellipse:['c.0','c.1','r.0','r.1','g','n'],loop:['d0','d1','hw','peak','pow','g','n']};
+const PNAME={h:'height',from:'starts at d',a:'angle (rad)',hw:'half-width',y0:'bottom',y1:'top','c.0':'centre u','c.1':'centre v','r.0':'radius u','r.1':'radius v',g:'lift off surface',n:'segments',d0:'front d',d1:'rear d',peak:'widest at (0-1)',pow:'roundness'};
+function showProps(it){const box=$('#props');box.innerHTML='';if(!it||!it.det)return;const L=it.det;
+ const add=(lab,el,full)=>{if(lab){const s=document.createElement('span');s.className='k';s.textContent=lab;box.append(s);}if(full)el.classList.add('full');box.append(el);};
+ const num=(get,set,step=.01)=>{const i=document.createElement('input');i.type='number';i.step=String(step);i.value=String(get());i.onchange=()=>{const v=parseFloat(i.value);if(!isFinite(v))return;snapshot();set(v);changed();listCurves();};return i;};
+ const nm=document.createElement('input');nm.type='text';nm.value=L.name||'';nm.onchange=()=>{snapshot();L.name=nm.value;changed();listCurves();};add('name',nm);
+ const ty=document.createElement('span');ty.textContent=L.type+(L.view?' · '+({side:'side view',plan:'plan view',front:'front view (nose cap)',top:'front view laid on the top'})[L.view]:'');add('type',ty);
+ for(const f of PROPS[L.type]||[]){const [k,ix]=f.split('.');if(L[k]===undefined&&!['g','n'].includes(k))continue;
+  add(PNAME[f]||f,num(()=>ix!==undefined?L[k][+ix]:(L[k]??''),v=>{if(ix!==undefined)L[k][+ix]=v;else L[k]=v;},k==='n'?1:.005));}
+ if(L.type==='openings'){const b=document.createElement('button');b.textContent='+ add an opening';b.onclick=()=>{snapshot();const n=L.ds.length,p=n>1?L.ds[n-1]-L.ds[n-2]:1.05;L.ds.push(r4(L.ds[n-1]+p));changed();};add('',b,true);}
+ if(L.type==='rects'){const b=document.createElement('button');b.textContent='+ add an opening';b.onclick=()=>{snapshot();const q=L.r[L.r.length-1].slice();q[0]=r4(q[0]+1.5);L.r.push(q);changed();};add('',b,true);
+  if(L.r.length>1){const b2=document.createElement('button');b2.textContent='remove the last one';b2.onclick=()=>{snapshot();L.r.pop();changed();};add('',b2,true);}}
+ for(const f of['mirror','closed','smooth','win']){if(f==='closed'&&L.type!=='line')continue;if(f==='smooth'&&L.type!=='line')continue;if(f==='mirror'&&!['line','ellipse','ring'].includes(L.type))continue;if(f==='mirror'&&L.type==='line'&&L.view==='side')continue;if(f==='win'&&['stripe','ring','rects','openings'].includes(L.type))continue;
+  const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=!!L[f];c.onchange=()=>{snapshot();if(c.checked)L[f]=1;else delete L[f];changed();listCurves();};
+  l.append(c,document.createTextNode({mirror:'mirrored (both sides)',closed:'closed loop',smooth:'smooth curve',win:'glazing (lit in tunnels)'}[f]));add('',l,true);}
+ const cl=document.createElement('div');cl.className='row';const sw=document.createElement('i');sw.style.cssText=`width:18px;height:18px;border-radius:3px;background:${cssCol(L.col)}`;cl.append(sw);
+ ['r','g','b'].forEach((n,j)=>{const i=num(()=>L.col[j],v=>{L.col[j]=v;},.05);i.style.width='58px';i.title=n+' (above 1 glows)';cl.append(i);});add('colour',cl);
+ const lv=document.createElement('input');lv.type='text';lv.placeholder='all';lv.value=(L.liv||[]).join(', ');lv.title='Only on these liveries (e.g. noz, kyu, kam; h5); empty for all';
+ lv.onchange=()=>{snapshot();const v=lv.value.split(/[ ,]+/).filter(Boolean);if(v.length)L.liv=v;else delete L.liv;changed();};add('liveries',lv);}
+$('#dup').onclick=()=>{const it=sel&&itemOf(sel.key);if(!it||!it.det)return;snapshot();const c=JSON.parse(JSON.stringify(it.det));c.name=(c.name||c.type)+' copy';D.DETAILS.splice(it.det===D.DETAILS[+it.key.slice(3)]?+it.key.slice(3)+1:D.DETAILS.length,0,c);sel={key:'DET'+D.DETAILS.indexOf(c)};changed();listCurves();};
+$('#dell').onclick=()=>{const it=sel&&itemOf(sel.key);if(!it||!it.det)return;if(!confirm(`Delete the layer "${it.label}"?`))return;snapshot();D.DETAILS.splice(D.DETAILS.indexOf(it.det),1);sel=null;hidden=new Set();changed();listCurves();};
+const NEW={stripe:()=>({name:'New stripe',type:'stripe',h:1.5,from:r4(LN),col:[.6,.8,1.2]}),ring:()=>({name:'New roof line',type:'ring',a:1,mirror:1,col:[.6,.8,1.2]}),
+ openings:()=>({name:'New windows',type:'openings',ds:[r4(LN+3),r4(LN+4.05),r4(LN+5.1)],hw:.27,y0:2.05,y1:2.6,col:[.41,.56,.86]}),rects:()=>({name:'New doors',type:'rects',r:[[r4(LN+1.5),.35,1.3,3.1]],col:[.54,.74,1.14]}),
+ 'line:side':()=>({name:'New side line',type:'line',view:'side',pts:[[1,1.5],[r4(LN*.6),1.8]],col:[1.2,1.2,1.2]}),'line:plan':()=>({name:'New plan line',type:'line',view:'plan',pts:[[r4(LN*.3),.3],[r4(LN*.5),.4]],mirror:1,col:[1.2,1.2,1.2]}),
+ 'line:front':()=>({name:'New front line',type:'line',view:'front',pts:[[.3,1.2],[.8,1.4]],mirror:1,col:[1.2,1.2,1.2]}),'line:top':()=>({name:'New line on top',type:'line',view:'top',pts:[[.3,2.6],[.6,2.8]],mirror:1,col:[1.2,1.2,1.2]}),
+ 'ellipse:front':()=>({name:'New ellipse',type:'ellipse',view:'front',c:[0,1.2],r:[.5,.3],col:[1,1.1,1.3]}),'ellipse:plan':()=>({name:'New ellipse (plan)',type:'ellipse',view:'plan',c:[r4(LN*.5),.8],r:[.3,.1],mirror:1,col:[1,1.1,1.3]}),
+ 'ellipse:top':()=>({name:'New ellipse on top',type:'ellipse',view:'top',c:[.4,2.4],r:[.15,.07],mirror:1,col:[1,1.1,1.3]}),loop:()=>({name:'New canopy teardrop',type:'loop',d0:r4(LN*.3),d1:r4(LN*.8),hw:.8,peak:.4,pow:.5,col:[.6,.8,1.2]})};
+$('#add').onchange=e=>{const f=NEW[e.target.value];e.target.value='';if(!f)return;snapshot();if(!D.DETAILS)D.DETAILS=[];D.DETAILS.push(f());sel={key:'DET'+(D.DETAILS.length-1)};changed();listCurves();};
+for(const b of document.querySelectorAll('#modes button'))b.onclick=()=>{MODE=b.dataset.m;for(const x of document.querySelectorAll('#modes button'))x.classList.toggle('on',x===b);$('#add').hidden=MODE!=='detail';sel=null;hidden=new Set();listCurves();showPt();draw();};
 const V={};for(const el of document.querySelectorAll('.view[data-v]'))V[el.dataset.v]=new View(el);
 let drawPend=false;function draw(){if(drawPend)return;drawPend=true;requestAnimationFrame(()=>{drawPend=false;for(const v of Object.values(V))v.draw();draw3();});}
 addEventListener('resize',draw);
@@ -338,6 +430,7 @@ function draw3(){const r=$('#v3').getBoundingClientRect();ren.setPixelRatio(devi
  $('#r3').onclick=()=>{Object.assign(orb,{yaw:-.75,pitch:.28,dist:13,tx:0,ty:1.9,tz:0});draw3();};}
 
 $('#fam').onchange=e=>setFam(e.target.value);
+$('#liv').onchange=e=>{LIV=e.target.value;sel=null;rebuild();listCurves();showPt();draw();};
 $('#all').onclick=()=>{const its=items();if(hidden.size)hidden.clear();else for(const it of its)hidden.add(it.key);listCurves();draw();};
 let start='e7';try{start=new URLSearchParams(location.search).get('family')||localStorage.getItem('shinkaviz.editor.fam')||'e7';}catch(_){}
 setFam(SCHEMA[start]?start:'e7');
