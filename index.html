@@ -1000,7 +1000,7 @@ function wv(q,P,k){const i=nv*3;DP[i]=P.cx+q[0]*P.fx+q[1]*P.ux+q[2]*P.sx;DP[i+1]
 const PQ={},HP0={fx:1,fy:0,fz:0,ux:0,uy:1,uz:0,sx:0,sy:0,sz:1,cx:0,cy:0,cz:0,tun:0};
 const FULL=[.6,3.6,1.68],TIP=[.95,1.45,.3];
 function drawN700(tr,st){const head=st.s+tr.dir*tr.len/2,n=tr.cl.length;let acc=0;
- for(let c=0;c<n;c++){const L=tr.cl[c],cs=head-tr.dir*(acc+L/2);acc+=L+.6;const P=pose(tr,cs,PQ),h=L/2,k=1-.94*P.tun,lb=1+1.6*P.tun;
+ for(let c=0;c<n;c++){const L=tr.cl[c],cs=head-tr.dir*(acc+L/2);acc+=L+.6;const P=pose(tr,cs,PQ),h=L/2,k=1-.94*P.tun,lb=1+.3*P.tun;
   if(detailOK&&(P.cx-ORG.x)**2+(P.cy-ORG.y)**2+(P.cz-ORG.z)**2<DET2&&addDetailed(tr,c,n,P,k)){const lp=FAMS[tr.fam||'n7'].lamp,lx=lp[0]+(L-FAMS[tr.fam||'n7'].end)/2;if(c===0)for(const z of[-lp[2],lp[2]])light(P,lx,lp[1],z,mul([5,5,4.6],lb),4*lb);if(c===n-1)for(const z of[-lp[2],lp[2]])light(P,-lx,lp[1],z,mul([4,.2,.1],lb),3.5*lb);continue;}
   if(nv+44>MAXV||ni>=MAXI)return;
   const secs=c===0?[[-h,FULL],[h-9,FULL],[h,TIP]]:c===n-1?[[-h,TIP],[-h+9,FULL],[h,FULL]]:[[-h,FULL],[h,FULL]];let prev=null;
@@ -1014,7 +1014,7 @@ let tf=1;
 function placeHero(tr,st,cars,dt){const head=st.s+tr.dir*tr.len/2;let acc=0;
  for(let c=0;c<8;c++){const L=tr.cl[c],cs=head-tr.dir*(acc+L/2);acc+=L+.6;const P=pose(tr,cs,PQ);
   const g=cars[c];g.visible=true;g.matrix.set(P.fx,P.ux,P.sx,P.cx,P.fy,P.uy,P.sy,P.cy,P.fz,P.uz,P.sz,P.cz,0,0,0,1);g.matrixWorldNeedsUpdate=true;
-  const lb=1+1.6*P.tun;if(c===0)for(const l of HL)light(P,l[0],l[1],l[2],mul([6,6,5.5],lb),6*lb);if(c===7)for(const l of HL)light(P,-l[0],l[1],l[2],mul([5,.25,.12],lb),5*lb);
+  const lb=1+.3*P.tun;if(c===0)for(const l of HL)light(P,l[0],l[1],l[2],mul([6,6,5.5],lb),6*lb);if(c===7)for(const l of HL)light(P,-l[0],l[1],l[2],mul([5,.25,.12],lb),5*lb);
   /* each car dims on its own as it passes a portal, eased over a few frames */
   const u=g.userData,tg=(1-.94*P.tun)*(mode==='board'&&FT===tr&&OB.view==='front'?.4:1),tw=Math.max(tg,P.tun*1.3);u.k+=(tg-u.k)*Math.min(1,dt*8);u.w=(u.w===undefined?tw:u.w+(tw-u.w)*Math.min(1,dt*8));u.lm.uniforms.uMul.value=u.k;u.lm.uniforms.uWin.value=u.w;u.hm.uniforms.uMul.value=u.k;}}
 /* far away, each train is a bright dot: a coloured halo with a near-white core (fades in from ~6 km out) */
