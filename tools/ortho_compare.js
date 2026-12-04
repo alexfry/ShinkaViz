@@ -1,7 +1,16 @@
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const fs=require('fs');
+/* ortho.html is written here, in tools/, so the page's data/ and js/ scripts resolve one level up.
+   The N700 builder now lives in js/trainmodels.js; patch that copy and inline it. */
 let src=fs.readFileSync('../index.html','utf8').replace('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js','three.min.js');
-src=src.replace("const M700N=buildModel(specN700('noz')),M700K=buildModel(specN700('kyu'));","const M700N=buildModel(specN700('noz')),M700K=buildModel(specN700('kyu'));window.__M={M700K,M700N};");
+src=src.replace(/src="(data|js)\//g,'src="../$1/');
+const built="const M700N=buildModel(specN700('noz')),M700K=buildModel(specN700('kyu')),M700KAM=buildModel(specN700('kam'));";
+let tm=fs.readFileSync('../js/trainmodels.js','utf8');
+if(!tm.includes(built))throw new Error('js/trainmodels.js: N700 builder line not found');
+tm=tm.replace(built,built+'window.__M={M700K,M700N};');
+const tag='<script src="../js/trainmodels.js"></script>';
+if(!src.includes(tag))throw new Error('index.html: trainmodels script tag not found');
+src=src.replace(tag,'<script>\n'+tm+'\n</script>');
 fs.writeFileSync('./ortho.html',src);
 (async()=>{
  const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});

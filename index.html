@@ -1090,7 +1090,7 @@ window.addEventListener('resize',resize);
  const arm=()=>{clearTimeout(tm);document.body.classList.remove('calm');if(on)tm=setTimeout(()=>{if(!document.querySelector('#layers[open]'))document.body.classList.add('calm');else arm();},3000);};
  cb.addEventListener('change',()=>{on=cb.checked;try{localStorage.setItem('shinkaviz-calm',on?'1':'0');}catch(e){}arm();});
  for(const ev of['pointermove','pointerdown','wheel','keydown','touchstart'])window.addEventListener(ev,arm,{passive:true});arm();}
-if(TT){const tx=`Timetable: JR West, ${TT.date}; train positions are worked out from it, not tracked live.`;$('#liveNote').textContent=tx;$('#procNote').textContent='Terrain is procedural. '+tx;}
+if(TT){const tx=`Timetable: JR West, JR East and JR Kyushu, ${TT.date}; train positions are worked out from it, not tracked live.`;$('#liveNote').textContent=tx;$('#procNote').textContent='Terrain is procedural. '+tx;}
 $('#src').textContent=SRC_NOTE;$('#procNote').hidden=!!LIVE;$('#liveNote').hidden=!LIVE;$('#credit').hidden=!LINE;if(LIVE)$('#credFull').textContent='Map data © OpenStreetMap contributors. Vector tiles: OpenFreeMap © OpenMapTiles. Terrain: Terrain Tiles (Mapzen, AWS Open Data).';resize();msg.remove();requestAnimationFrame(frame);
 }
 }
